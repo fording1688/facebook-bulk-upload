@@ -1,0 +1,19 @@
+{
+  "bitApiBase": "http://127.0.0.1:54345",
+  "maxVideos": 3,
+  "runAllTargets": false,
+  "waitForManualPublishConfirmation": true,
+  "targets": [
+    {
+      "name": "13-715-2",
+      "browserId": "6219846bbf6e4acc89512071acdc32dd",
+      "contentUrl": "https://business.facebook.com/latest/bulk_upload_composer?asset_id=1277019245485899",
+      "videoDir": "/Users/fording/Downloads/facebook",
+      "description": "https://eng.moboreels.com/WOvO2/LEUC"
+    }
+  ],
+  "timeouts": {
+    "navigationMs": 90000,
+    "uploadMs": 1800000
+  }
+}

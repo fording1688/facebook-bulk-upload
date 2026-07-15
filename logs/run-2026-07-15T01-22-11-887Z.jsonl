@@ -1,0 +1,10 @@
+{"at":"2026-07-15T01:22:11.887Z","event":"run_started","data":{"configPath":"/Users/fording/Documents/Plug/runs/job-1784078531685-a605c7.json","dryRun":false}}
+{"at":"2026-07-15T01:22:11.888Z","event":"target_started","data":{"name":"13-715-2","browserId":"6219846bbf6e4acc89512071acdc32dd","contentUrl":"https://business.facebook.com/latest/posts/published_posts/?asset_id=1277019245485899","videoDir":"/Users/fording/Downloads/facebook"}}
+{"at":"2026-07-15T01:22:11.893Z","event":"videos_selected","data":{"count":5,"files":["99.mp4","990.mp4","994.mp4","995.mp4","996.mp4"]}}
+{"at":"2026-07-15T01:22:11.903Z","event":"browser_opened","data":{"seq":13,"name":"715-2","http":"127.0.0.1:53652","pid":7214}}
+{"at":"2026-07-15T01:22:11.950Z","event":"navigate","data":{"url":"https://business.facebook.com/latest/posts/published_posts/?asset_id=1277019245485899"}}
+{"at":"2026-07-15T01:22:15.860Z","event":"create_post_dropdown_click","data":{"text":"创建帖子\n​"}}
+{"at":"2026-07-15T01:22:16.887Z","event":"bulk_upload_reels_click_after_menu","data":{}}
+{"at":"2026-07-15T01:22:23.631Z","event":"screenshot_saved","data":{"file":"/Users/fording/Documents/Plug/screenshots/13-715-2-failure-1784078543453.png"}}
+{"at":"2026-07-15T01:22:23.632Z","event":"cdp_session_finished","data":{"note":"Leaving BitBrowser window open"}}
+{"at":"2026-07-15T01:22:23.632Z","event":"target_failed","data":{"name":"13-715-2","browserId":"6219846bbf6e4acc89512071acdc32dd","contentUrl":"https://business.facebook.com/latest/posts/published_posts/?asset_id=1277019245485899","videoDir":"/Users/fording/Downloads/facebook","error":"No usable file input or file chooser was found after Bulk upload"}}

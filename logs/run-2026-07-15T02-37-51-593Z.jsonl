@@ -1,0 +1,6 @@
+{"at":"2026-07-15T02:37:51.594Z","event":"run_started","data":{"configPath":"/Users/fording/Documents/Plug/runs/job-1784083071389-342127.json","dryRun":true}}
+{"at":"2026-07-15T02:37:51.595Z","event":"target_started","data":{"name":"13-715-2","browserId":"6219846bbf6e4acc89512071acdc32dd","contentUrl":"https://business.facebook.com/latest/bulk_upload_composer?asset_id=1277019245485899","videoDir":"/Users/fording/Downloads/facebook"}}
+{"at":"2026-07-15T02:37:51.600Z","event":"videos_selected","data":{"count":3,"files":["99.mp4","990.mp4","994.mp4"]}}
+{"at":"2026-07-15T02:37:51.600Z","event":"dry_run_done","data":{"browserId":"6219846bbf6e4acc89512071acdc32dd","contentUrl":"https://business.facebook.com/latest/bulk_upload_composer?asset_id=1277019245485899"}}
+{"at":"2026-07-15T02:37:51.601Z","event":"target_finished","data":{"name":"13-715-2","browserId":"6219846bbf6e4acc89512071acdc32dd","contentUrl":"https://business.facebook.com/latest/bulk_upload_composer?asset_id=1277019245485899","videoDir":"/Users/fording/Downloads/facebook"}}
+{"at":"2026-07-15T02:37:51.601Z","event":"run_finished","data":{"targetCount":1}}

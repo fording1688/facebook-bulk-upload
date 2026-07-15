@@ -1,0 +1,13 @@
+{"at":"2026-07-15T01:53:35.118Z","event":"run_started","data":{"configPath":"/Users/fording/Documents/Plug/runs/job-1784080414910-e28d53.json","dryRun":false}}
+{"at":"2026-07-15T01:53:35.118Z","event":"target_started","data":{"name":"13-715-2","browserId":"6219846bbf6e4acc89512071acdc32dd","contentUrl":"https://business.facebook.com/latest/bulk_upload_composer?asset_id=1277019245485899","videoDir":"/Users/fording/Downloads/facebook"}}
+{"at":"2026-07-15T01:53:35.124Z","event":"videos_selected","data":{"count":3,"files":["99.mp4","990.mp4","994.mp4"]}}
+{"at":"2026-07-15T01:53:35.135Z","event":"browser_opened","data":{"seq":13,"name":"715-2","http":"127.0.0.1:53652","pid":7214}}
+{"at":"2026-07-15T01:53:35.166Z","event":"navigate","data":{"url":"https://business.facebook.com/latest/bulk_upload_composer?asset_id=1277019245485899"}}
+{"at":"2026-07-15T01:53:47.058Z","event":"bulk_upload_composer_direct_navigate","data":{"url":"https://business.facebook.com/latest/bulk_upload_composer?asset_id=1277019245485899"}}
+{"at":"2026-07-15T01:53:56.866Z","event":"bulk_upload_composer_ready","data":{"url":"https://business.facebook.com/latest/bulk_upload_composer?asset_id=1277019245485899","fileInputCount":1}}
+{"at":"2026-07-15T01:53:59.112Z","event":"files_set_on_first_input","data":{"count":3}}
+{"at":"2026-07-15T01:54:00.858Z","event":"descriptions_filled","data":{"requestedCount":3,"filledCount":3,"hasDescription":true}}
+{"at":"2026-07-15T01:54:00.863Z","event":"upload_waiting","data":{"elapsedSec":0,"hasUploadingText":false,"hasReadyText":true,"visibleFileCount":3,"expectedCount":3,"percentCompleteCount":0,"hasCopyrightReadyText":false}}
+{"at":"2026-07-15T01:54:10.877Z","event":"upload_ready_detected","data":{"elapsedSec":10,"visibleFileCount":3,"expectedCount":3,"percentCompleteCount":3}}
+{"at":"2026-07-15T01:54:10.896Z","event":"publish_button_check","data":{"visibleCandidateCount":4}}
+{"at":"2026-07-15T01:54:10.900Z","event":"manual_publish_required","data":{"message":"Upload appears complete. Publish button was not clicked.","files":["99.mp4","990.mp4","994.mp4"]}}

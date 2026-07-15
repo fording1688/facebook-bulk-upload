@@ -1,0 +1,14 @@
+{"at":"2026-07-15T01:48:39.796Z","event":"run_started","data":{"configPath":"/Users/fording/Documents/Plug/runs/job-1784080119598-3ae828.json","dryRun":false}}
+{"at":"2026-07-15T01:48:39.796Z","event":"target_started","data":{"name":"13-715-2","browserId":"6219846bbf6e4acc89512071acdc32dd","contentUrl":"https://business.facebook.com/latest/bulk_upload_composer?asset_id=1277019245485899","videoDir":"/Users/fording/Downloads/facebook"}}
+{"at":"2026-07-15T01:48:39.802Z","event":"videos_selected","data":{"count":3,"files":["99.mp4","990.mp4","994.mp4"]}}
+{"at":"2026-07-15T01:48:39.811Z","event":"browser_opened","data":{"seq":13,"name":"715-2","http":"127.0.0.1:53652","pid":7214}}
+{"at":"2026-07-15T01:48:39.838Z","event":"navigate","data":{"url":"https://business.facebook.com/latest/bulk_upload_composer?asset_id=1277019245485899"}}
+{"at":"2026-07-15T01:48:45.611Z","event":"bulk_upload_composer_direct_navigate","data":{"url":"https://business.facebook.com/latest/bulk_upload_composer?asset_id=1277019245485899"}}
+{"at":"2026-07-15T01:48:53.506Z","event":"bulk_upload_composer_ready","data":{"url":"https://business.facebook.com/latest/bulk_upload_composer?asset_id=1277019245485899","fileInputCount":1}}
+{"at":"2026-07-15T01:48:55.906Z","event":"files_set_on_first_input","data":{"count":3}}
+{"at":"2026-07-15T01:48:55.919Z","event":"upload_waiting","data":{"elapsedSec":0,"hasUploadingText":false,"hasReadyText":false,"visibleFileCount":0,"expectedCount":3,"percentCompleteCount":0,"hasCopyrightReadyText":false}}
+{"at":"2026-07-15T01:49:10.951Z","event":"upload_ready_detected","data":{"elapsedSec":15,"visibleFileCount":3,"expectedCount":3,"percentCompleteCount":3}}
+{"at":"2026-07-15T01:49:10.976Z","event":"descriptions_filled","data":{"requestedCount":3,"filledCount":0,"hasDescription":true}}
+{"at":"2026-07-15T01:49:11.143Z","event":"screenshot_saved","data":{"file":"/Users/fording/Documents/Plug/screenshots/13-715-2-failure-1784080150979.png"}}
+{"at":"2026-07-15T01:49:11.143Z","event":"cdp_session_finished","data":{"note":"Leaving BitBrowser window open"}}
+{"at":"2026-07-15T01:49:11.144Z","event":"target_failed","data":{"name":"13-715-2","browserId":"6219846bbf6e4acc89512071acdc32dd","contentUrl":"https://business.facebook.com/latest/bulk_upload_composer?asset_id=1277019245485899","videoDir":"/Users/fording/Downloads/facebook","error":"Only filled 0/3 description fields. Please check the upload page layout."}}

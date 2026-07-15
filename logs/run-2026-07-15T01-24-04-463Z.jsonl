@@ -1,0 +1,10 @@
+{"at":"2026-07-15T01:24:04.464Z","event":"run_started","data":{"configPath":"/Users/fording/Documents/Plug/runs/job-1784078644262-c5055f.json","dryRun":false}}
+{"at":"2026-07-15T01:24:04.465Z","event":"target_started","data":{"name":"13-715-2","browserId":"6219846bbf6e4acc89512071acdc32dd","contentUrl":"https://business.facebook.com/latest/posts/published_posts/?asset_id=1277019245485899","videoDir":"/Users/fording/Downloads/facebook"}}
+{"at":"2026-07-15T01:24:04.470Z","event":"videos_selected","data":{"count":5,"files":["99.mp4","990.mp4","994.mp4","995.mp4","996.mp4"]}}
+{"at":"2026-07-15T01:24:04.481Z","event":"browser_opened","data":{"seq":13,"name":"715-2","http":"127.0.0.1:53652","pid":7214}}
+{"at":"2026-07-15T01:24:04.533Z","event":"navigate","data":{"url":"https://business.facebook.com/latest/posts/published_posts/?asset_id=1277019245485899"}}
+{"at":"2026-07-15T01:24:09.020Z","event":"create_post_dropdown_click","data":{"text":"创建帖子\n​"}}
+{"at":"2026-07-15T01:24:10.225Z","event":"screenshot_saved","data":{"file":"/Users/fording/Documents/Plug/screenshots/bulk-upload-menu-not-found-menu-not-found-1784078650065.png"}}
+{"at":"2026-07-15T01:24:10.349Z","event":"screenshot_saved","data":{"file":"/Users/fording/Documents/Plug/screenshots/13-715-2-failure-1784078650225.png"}}
+{"at":"2026-07-15T01:24:10.349Z","event":"cdp_session_finished","data":{"note":"Leaving BitBrowser window open"}}
+{"at":"2026-07-15T01:24:10.349Z","event":"target_failed","data":{"name":"13-715-2","browserId":"6219846bbf6e4acc89512071acdc32dd","contentUrl":"https://business.facebook.com/latest/posts/published_posts/?asset_id=1277019245485899","videoDir":"/Users/fording/Downloads/facebook","error":"Bulk upload Reels menu item was not found. Confirm the page shows 创建帖子 > 批量上传 Reels."}}

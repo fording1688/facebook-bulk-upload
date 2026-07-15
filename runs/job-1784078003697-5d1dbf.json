@@ -1,0 +1,18 @@
+{
+  "bitApiBase": "http://127.0.0.1:54345",
+  "maxVideos": 5,
+  "runAllTargets": false,
+  "waitForManualPublishConfirmation": false,
+  "targets": [
+    {
+      "name": "13-715-2",
+      "browserId": "6219846bbf6e4acc89512071acdc32dd",
+      "contentUrl": "https://business.facebook.com/latest/posts/published_posts/?asset_id=1277019245485899",
+      "videoDir": "/Users/fording/Downloads/facebook"
+    }
+  ],
+  "timeouts": {
+    "navigationMs": 90000,
+    "uploadMs": 240000
+  }
+}

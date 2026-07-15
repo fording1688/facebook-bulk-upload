@@ -1,0 +1,3 @@
+{"at":"2026-07-15T00:50:13.060Z","event":"run_started","data":{"configPath":"config.local.json","dryRun":true}}
+{"at":"2026-07-15T00:50:13.061Z","event":"target_started","data":{"name":"local-smoke-test","browserId":"current","contentUrl":"https://www.facebook.com/YOUR_PAGE/content","videoDir":"/private/tmp/bit-fb-upload-test"}}
+{"at":"2026-07-15T00:50:13.258Z","event":"target_failed","data":{"name":"local-smoke-test","browserId":"current","contentUrl":"https://www.facebook.com/YOUR_PAGE/content","videoDir":"/private/tmp/bit-fb-upload-test","error":"No currently opened BitBrowser window was found; set target.browserId explicitly"}}

@@ -1,0 +1,461 @@
+#!/usr/bin/env node
+
+import { createServer } from 'node:http';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import process from 'node:process';
+import { fileURLToPath } from 'node:url';
+import {
+  createUploadJobRecord,
+  finishUploadJobRecord,
+  getReservedVideoKeys,
+  getRunnablePage,
+  getSettings,
+  getVideoStatusMap,
+  importPagesFromText,
+  listAccountsWithPages,
+  markPageVideosWaitingPublish,
+  markPageVideosPublished,
+  markJobSelectedVideosFailed,
+  recordSelectedVideos,
+  resetDailyTaskMarks,
+  syncBrowsers,
+  updateSettings,
+  updatePageStatus,
+  upsertPage
+} from './lib/db.mjs';
+
+const ROOT = process.cwd();
+const PUBLIC_DIR = path.join(ROOT, 'public');
+const RUNS_DIR = path.join(ROOT, 'runs');
+const DEFAULT_BIT_API = 'http://127.0.0.1:54345';
+const PORT = Number(process.env.PORT || 8787);
+
+const jobs = new Map();
+
+await fs.mkdir(RUNS_DIR, { recursive: true });
+
+const server = createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, `http://${req.headers.host}`);
+    if (url.pathname.startsWith('/api/')) {
+      await handleApi(req, res, url);
+      return;
+    }
+    await serveStatic(req, res, url);
+  } catch (err) {
+    sendJson(res, 500, { error: err.message || String(err) });
+  }
+});
+
+server.listen(PORT, '127.0.0.1', () => {
+  console.log(`Facebook bulk upload UI: http://127.0.0.1:${PORT}`);
+});
+
+async function handleApi(req, res, url) {
+  if (req.method === 'GET' && url.pathname === '/api/browsers') {
+    const bitApiBase = url.searchParams.get('bitApiBase') || DEFAULT_BIT_API;
+    const data = await bitPost(bitApiBase, '/browser/list', { page: 0, pageSize: 100 });
+    const browsers = (data.data?.list || []).map(publicBrowser);
+    syncBrowsers(browsers);
+    sendJson(res, 200, { browsers });
+    return;
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/accounts') {
+    sendJson(res, 200, { accounts: listAccountsWithPages() });
+    return;
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/settings') {
+    sendJson(res, 200, { settings: getSettings() });
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/settings') {
+    const body = await readBody(req);
+    sendJson(res, 200, { settings: updateSettings(body) });
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/pages') {
+    const body = await readBody(req);
+    const page = upsertPage(body);
+    sendJson(res, 200, { page, accounts: listAccountsWithPages() });
+    return;
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/pages-template.txt') {
+    sendText(res, 200, [
+      '# 每行一个公共主页，格式：浏览器seq 主页asset_id 主页名称 状态',
+      '# 状态可省略，默认 active。支持 active / disabled / permission_lost / checkpoint / error',
+      '# 也可以用 | 分隔，或者第二列直接粘贴包含 asset_id 的 Facebook 链接',
+      '121 1277019245485899 主页A active',
+      '121|1233046259888375|主页B|active',
+      '120 https://business.facebook.com/latest/bulk_upload_composer?asset_id=1192873387241587 主页C'
+    ].join('\n'));
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/pages/import-txt') {
+    const body = await readBody(req);
+    const result = importPagesFromText(body.text || '');
+    sendJson(res, 200, { ...result, accounts: listAccountsWithPages() });
+    return;
+  }
+
+  const pageStatusMatch = url.pathname.match(/^\/api\/pages\/(\d+)\/status$/);
+  if (req.method === 'POST' && pageStatusMatch) {
+    const body = await readBody(req);
+    const page = updatePageStatus(pageStatusMatch[1], body);
+    sendJson(res, 200, { page, accounts: listAccountsWithPages() });
+    return;
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/videos') {
+    const dir = url.searchParams.get('dir') || '';
+    const max = Number(url.searchParams.get('max') || 5);
+    const videos = await listVideos(dir, max);
+    sendJson(res, 200, { videos });
+    return;
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/video-status') {
+    const dir = url.searchParams.get('dir') || '';
+    const videos = await listVideoStatuses(dir);
+    sendJson(res, 200, { videos });
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/reset-day') {
+    const runningJobs = [...jobs.values()].filter(job => job.status === 'running' && !job.finishedAt);
+    if (runningJobs.length) {
+      sendJson(res, 409, { error: `还有 ${runningJobs.length} 个任务运行中，请先等任务结束或停止后再重置` });
+      return;
+    }
+    const result = resetDailyTaskMarks();
+    jobs.clear();
+    sendJson(res, 200, { ...result, accounts: listAccountsWithPages() });
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/jobs') {
+    const body = await readBody(req);
+    const job = await startJob(body);
+    sendJson(res, 200, publicJob(job));
+    return;
+  }
+
+  const confirmMatch = url.pathname.match(/^\/api\/jobs\/([^/]+)\/confirm$/);
+  if (req.method === 'POST' && confirmMatch) {
+    const job = jobs.get(confirmMatch[1]);
+    if (!job) return sendJson(res, 404, { error: 'Job not found' });
+    if (job.child?.stdin?.writable) {
+      job.child.stdin.write('yes\n');
+      pushLog(job, 'manual_confirm_sent', '已发送人工发布确认');
+    }
+    if (job.pageId) markPageVideosPublished(job.pageId);
+    sendJson(res, 200, publicJob(job));
+    return;
+  }
+
+  const stopMatch = url.pathname.match(/^\/api\/jobs\/([^/]+)\/stop$/);
+  if (req.method === 'POST' && stopMatch) {
+    const job = jobs.get(stopMatch[1]);
+    if (!job) return sendJson(res, 404, { error: 'Job not found' });
+    if (job.child && !job.finishedAt) {
+      job.child.kill('SIGTERM');
+      pushLog(job, 'stop_requested', '已请求停止任务');
+    }
+    sendJson(res, 200, publicJob(job));
+    return;
+  }
+
+  const jobMatch = url.pathname.match(/^\/api\/jobs\/([^/]+)$/);
+  if (req.method === 'GET' && jobMatch) {
+    const job = jobs.get(jobMatch[1]);
+    if (!job) return sendJson(res, 404, { error: 'Job not found' });
+    sendJson(res, 200, publicJob(job));
+    return;
+  }
+
+  sendJson(res, 404, { error: 'Not found' });
+}
+
+function publicBrowser(browser) {
+  return {
+    id: browser.id,
+    seq: browser.seq,
+    name: browser.name || '',
+    platform: browser.platform || '',
+    platformIcon: browser.platformIcon || '',
+    status: browser.status,
+    closeTime: browser.closeTime || '',
+    operTime: browser.operTime || ''
+  };
+}
+
+async function startJob(body) {
+  const id = `job-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
+  const page = body.pageId ? getRunnablePage(body.pageId) : null;
+  if (body.pageId) validateRunnablePage(page);
+  const settings = getSettings();
+  const selectedVideos = page && !body.dryRun ? await listVideos(settings.videoDir, settings.maxVideos) : [];
+  if (page && !body.dryRun && !selectedVideos.length) throw new Error('视频目录没有可用 MP4，可能都已上传或已被其他任务占用');
+  const config = buildConfig(body, page, settings);
+  if (page && !body.dryRun) {
+    config.targets[0].videoFiles = selectedVideos.map(video => video.path);
+  }
+  const configPath = path.join(RUNS_DIR, `${id}.json`);
+  await fs.writeFile(configPath, JSON.stringify(config, null, 2));
+
+  const args = ['scripts/facebook-bulk-upload.mjs', '--config', configPath];
+  if (body.dryRun) args.push('--dry-run');
+
+  const job = {
+    id,
+    dryRun: Boolean(body.dryRun),
+    configPath,
+    status: 'running',
+    pageId: page?.id || null,
+    startedAt: new Date().toISOString(),
+    finishedAt: null,
+    exitCode: null,
+    logs: []
+  };
+  jobs.set(id, job);
+  if (page) createUploadJobRecord({ externalJobId: id, page });
+  if (page && !body.dryRun) {
+    recordSelectedVideos({
+      pageId: page.id,
+      externalJobId: id,
+      videos: selectedVideos,
+      description: settings.description
+    });
+  }
+
+  pushLog(job, 'job_started', body.dryRun ? '开始干跑检查' : '开始上传任务');
+  if (page) pushLog(job, 'page_loaded', `${page.browser_name} / ${page.page_name}`);
+
+  const child = spawn(process.execPath, args, {
+    cwd: ROOT,
+    stdio: ['pipe', 'pipe', 'pipe']
+  });
+  job.child = child;
+
+  child.stdout.on('data', chunk => appendProcessLog(job, chunk, 'stdout'));
+  child.stderr.on('data', chunk => appendProcessLog(job, chunk, 'stderr'));
+  child.on('exit', code => {
+    job.exitCode = code;
+    job.finishedAt = new Date().toISOString();
+    job.status = code === 0 ? 'finished' : code === 2 ? 'paused_security' : 'failed';
+    if (page) {
+      finishUploadJobRecord(id, job.status, code === 0 ? '' : lastErrorLine(job));
+      if (job.status === 'paused_security') {
+        markJobSelectedVideosFailed(id);
+        updatePageStatus(page.id, { status: 'checkpoint', lastError: lastErrorLine(job) });
+      } else if (job.status === 'failed') {
+        markJobSelectedVideosFailed(id);
+        updatePageStatus(page.id, { status: 'error', lastError: lastErrorLine(job) });
+      } else if (job.status === 'finished') {
+        updatePageStatus(page.id, { status: 'active', lastError: '' });
+      }
+    }
+    pushLog(job, 'job_finished', `任务结束，退出码 ${code}`);
+  });
+
+  return job;
+}
+
+function validateRunnablePage(page) {
+  if (!page) throw new Error('主页不存在');
+  if (!page.account_enabled) throw new Error('所属账号已停用，跳过');
+  if (!page.enabled) throw new Error('主页已停用，跳过');
+  if (['login_failed', 'checkpoint', 'disabled'].includes(page.account_status)) throw new Error(`账号状态为 ${page.account_status}，跳过`);
+  if (['permission_lost', 'not_found', 'disabled', 'checkpoint'].includes(page.status)) throw new Error(`主页状态为 ${page.status}，跳过`);
+}
+
+function buildConfig(body, page = null, settings = getSettings()) {
+  const target = page ? {
+    name: `${page.seq || ''}-${page.browser_name || ''}-${page.page_name}`,
+    browserId: page.browser_id,
+    contentUrl: page.upload_url,
+    videoDir: settings.videoDir,
+    description: settings.description
+  } : (body.target || {});
+  if (!target.browserId) throw new Error('请选择比特浏览器窗口');
+  if (!target.contentUrl) throw new Error('请填写 Facebook Content 页面 URL');
+  if (!target.videoDir) throw new Error('请填写 MP4 视频目录');
+
+  return {
+    bitApiBase: body.bitApiBase || DEFAULT_BIT_API,
+    maxVideos: Math.min(Number(page ? settings.maxVideos : body.maxVideos || 5), 5),
+    runAllTargets: false,
+    waitForManualPublishConfirmation: !body.dryRun,
+    targets: [
+      {
+        name: target.name || 'ui-task',
+        browserId: target.browserId,
+        contentUrl: target.contentUrl,
+        videoDir: target.videoDir,
+        description: target.description || ''
+      }
+    ],
+    timeouts: {
+      navigationMs: Number(body.timeouts?.navigationMs || 90000),
+      uploadMs: Number(body.timeouts?.uploadMs || 1800000)
+    }
+  };
+}
+
+function lastErrorLine(job) {
+  return [...job.logs].reverse().find(row => row.type === 'stderr')?.message || '';
+}
+
+async function listVideos(dir, max) {
+  if (!dir) return [];
+  const candidates = await listMp4Candidates(dir);
+  const reservedKeys = getReservedVideoKeys(candidates.map(video => video.videoKey));
+  return candidates
+    .filter(video => !reservedKeys.has(video.videoKey))
+    .slice(0, Math.min(max, 5));
+}
+
+async function listVideoStatuses(dir) {
+  if (!dir) return [];
+  const candidates = await listMp4Candidates(dir);
+  const statusMap = getVideoStatusMap(candidates.map(video => video.videoKey));
+  return candidates.map(video => {
+    const row = statusMap.get(video.videoKey);
+    return {
+      ...video,
+      status: row?.status || 'available',
+      pageName: row?.page_name || '',
+      assetId: row?.asset_id || '',
+      jobId: row?.external_job_id || '',
+      createdAt: row?.created_at || '',
+      uploadedAt: row?.uploaded_at || '',
+      manualPublishedAt: row?.manual_published_at || ''
+    };
+  });
+}
+
+async function listMp4Candidates(dir) {
+  const entries = await fs.readdir(dir, { withFileTypes: true });
+  const files = entries
+    .filter(entry => entry.isFile() && /\.mp4$/i.test(entry.name))
+    .map(entry => ({ name: entry.name, path: path.join(dir, entry.name) }));
+  const candidates = await Promise.all(files.map(async file => {
+    let size = 0;
+    let mtimeMs = 0;
+    try {
+      const stat = await fs.stat(file.path);
+      size = stat.size;
+      mtimeMs = Math.round(stat.mtimeMs);
+    } catch {}
+    return {
+      ...file,
+      size,
+      mtimeMs,
+      videoKey: makeVideoKey(file.path, size, mtimeMs)
+    };
+  }));
+  return candidates
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function makeVideoKey(videoPath, size, mtimeMs) {
+  return `${videoPath}::${Number(size || 0)}::${Number(mtimeMs || 0)}`;
+}
+
+async function bitPost(bitApiBase, route, body) {
+  let response;
+  try {
+    response = await fetch(`${bitApiBase}${route}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+  } catch (err) {
+    throw new Error(`无法连接比特浏览器 Local API：${err.message}`);
+  }
+  const text = await response.text();
+  const data = JSON.parse(text);
+  if (!data.success) throw new Error(`比特浏览器接口返回失败：${text.slice(0, 500)}`);
+  return data;
+}
+
+function appendProcessLog(job, chunk, stream) {
+  const text = chunk.toString();
+  for (const line of text.split(/\r?\n/).filter(Boolean)) {
+    pushLog(job, stream, line);
+    if (job.pageId && /manual_publish_required/.test(line)) {
+      markPageVideosWaitingPublish(job.pageId);
+    }
+  }
+}
+
+function pushLog(job, type, message) {
+  job.logs.push({
+    at: new Date().toISOString(),
+    type,
+    message
+  });
+  if (job.logs.length > 500) job.logs.splice(0, job.logs.length - 500);
+}
+
+function publicJob(job) {
+  return {
+    id: job.id,
+    dryRun: job.dryRun,
+    pageId: job.pageId,
+    status: job.status,
+    startedAt: job.startedAt,
+    finishedAt: job.finishedAt,
+    exitCode: job.exitCode,
+    logs: job.logs
+  };
+}
+
+async function serveStatic(req, res, url) {
+  const pathname = url.pathname === '/' ? '/index.html' : url.pathname;
+  const rawPath = path.normalize(path.join(PUBLIC_DIR, pathname));
+  if (!rawPath.startsWith(PUBLIC_DIR)) return sendText(res, 403, 'Forbidden');
+
+  let file;
+  try {
+    file = await fs.readFile(rawPath);
+  } catch {
+    return sendText(res, 404, 'Not found');
+  }
+
+  const ext = path.extname(rawPath);
+  const types = {
+    '.html': 'text/html; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.js': 'text/javascript; charset=utf-8',
+    '.svg': 'image/svg+xml'
+  };
+  res.writeHead(200, { 'content-type': types[ext] || 'application/octet-stream' });
+  res.end(file);
+}
+
+async function readBody(req) {
+  const chunks = [];
+  for await (const chunk of req) chunks.push(chunk);
+  const text = Buffer.concat(chunks).toString('utf8');
+  return text ? JSON.parse(text) : {};
+}
+
+function sendJson(res, status, payload) {
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
+  res.end(JSON.stringify(payload));
+}
+
+function sendText(res, status, text) {
+  res.writeHead(status, { 'content-type': 'text/plain; charset=utf-8' });
+  res.end(text);
+}
+
+export const __filename = fileURLToPath(import.meta.url);

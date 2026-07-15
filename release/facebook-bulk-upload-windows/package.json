@@ -1,0 +1,15 @@
+{
+  "name": "bit-facebook-bulk-upload",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "list:browsers": "node scripts/facebook-bulk-upload.mjs --list-browsers",
+    "upload:dry-run": "node scripts/facebook-bulk-upload.mjs --config config.example.json --dry-run",
+    "upload": "node scripts/facebook-bulk-upload.mjs --config config.local.json",
+    "ui": "node server.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "^1.55.0"
+  }
+}

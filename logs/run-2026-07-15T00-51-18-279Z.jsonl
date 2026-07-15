@@ -1,0 +1,6 @@
+{"at":"2026-07-15T00:51:18.280Z","event":"run_started","data":{"configPath":"config.local.json","dryRun":true}}
+{"at":"2026-07-15T00:51:18.280Z","event":"target_started","data":{"name":"local-smoke-test","browserId":"6219846bbf6e4acc89512071acdc32dd","contentUrl":"https://www.facebook.com/YOUR_PAGE/content","videoDir":"/private/tmp/bit-fb-upload-test"}}
+{"at":"2026-07-15T00:51:18.281Z","event":"videos_selected","data":{"count":1,"files":["smoke.mp4"]}}
+{"at":"2026-07-15T00:51:18.281Z","event":"dry_run_done","data":{"browserId":"6219846bbf6e4acc89512071acdc32dd","contentUrl":"https://www.facebook.com/YOUR_PAGE/content"}}
+{"at":"2026-07-15T00:51:18.281Z","event":"target_finished","data":{"name":"local-smoke-test","browserId":"6219846bbf6e4acc89512071acdc32dd","contentUrl":"https://www.facebook.com/YOUR_PAGE/content","videoDir":"/private/tmp/bit-fb-upload-test"}}
+{"at":"2026-07-15T00:51:18.281Z","event":"run_finished","data":{"targetCount":1}}
