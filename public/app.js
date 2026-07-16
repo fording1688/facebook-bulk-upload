@@ -4,7 +4,10 @@ const state = {
   videoStatuses: [],
   videoStatusPage: 1,
   videoStatusPageSize: 10,
+  taskAccountPage: 1,
+  taskAccountPageSize: 6,
   accounts: [],
+  selectedTaskAccountId: null,
   selectedPageId: null,
   pageJobs: {},
   activeJobIds: new Set(),
@@ -24,6 +27,13 @@ const els = {
   pageStatus: document.querySelector('#pageStatus'),
   maxVideos: document.querySelector('#maxVideos'),
   uploadMinutes: document.querySelector('#uploadMinutes'),
+  publishMode: document.querySelector('#publishMode'),
+  publishAction: document.querySelector('#publishAction'),
+  scheduleConfig: document.querySelector('#scheduleConfig'),
+  scheduleDate: document.querySelector('#scheduleDate'),
+  scheduleTime: document.querySelector('#scheduleTime'),
+  scheduleRandomMinutes: document.querySelector('#scheduleRandomMinutes'),
+  appVersion: document.querySelector('#appVersion'),
   statusLine: document.querySelector('#statusLine'),
   selectedBrowser: document.querySelector('#selectedBrowser'),
   videoCount: document.querySelector('#videoCount'),
@@ -55,7 +65,11 @@ const els = {
   clearLogs: document.querySelector('#clearLogs'),
   refreshSaved: document.querySelector('#refreshSaved'),
   savedTree: document.querySelector('#savedTree'),
+  runningTaskList: document.querySelector('#runningTaskList'),
   taskPageList: document.querySelector('#taskPageList'),
+  taskAccountPrev: document.querySelector('#taskAccountPrev'),
+  taskAccountNext: document.querySelector('#taskAccountNext'),
+  taskAccountPageInfo: document.querySelector('#taskAccountPageInfo'),
   selectedPageTitle: document.querySelector('#selectedPageTitle'),
   selectedPageMeta: document.querySelector('#selectedPageMeta'),
   navItems: document.querySelectorAll('.nav-item'),
@@ -69,6 +83,8 @@ els.refreshBrowsers.addEventListener('click', refreshBrowsers);
 els.scanVideos.addEventListener('click', scanVideos);
 els.videoStatusPrev.addEventListener('click', () => changeVideoStatusPage(-1));
 els.videoStatusNext.addEventListener('click', () => changeVideoStatusPage(1));
+els.taskAccountPrev.addEventListener('click', () => changeTaskAccountPage(-1));
+els.taskAccountNext.addEventListener('click', () => changeTaskAccountPage(1));
 els.dryRun.addEventListener('click', () => startSelectedPage(true));
 els.startUpload.addEventListener('click', () => startSelectedPage(false));
 els.batchRun.addEventListener('click', startBatchRun);
@@ -86,10 +102,21 @@ els.clearLogs.addEventListener('click', () => {
   els.logs.textContent = '';
 });
 els.browserId.addEventListener('change', renderSelection);
-els.maxVideos.addEventListener('change', scanVideos);
+els.maxVideos.addEventListener('change', () => {
+  scanVideos();
+});
+els.publishMode.addEventListener('change', renderScheduleConfig);
 els.refreshSaved.addEventListener('click', refreshSaved);
 
+loadVersion();
 loadSettings().then(refreshBrowsers).then(refreshSaved);
+
+async function loadVersion() {
+  try {
+    const data = await api('/api/version');
+    if (data.version && els.appVersion) els.appVersion.textContent = data.version;
+  } catch {}
+}
 
 async function loadSettings() {
   try {
@@ -106,6 +133,12 @@ function applySettings(settings) {
   els.description.value = settings.description || '';
   els.maxVideos.value = settings.maxVideos || 5;
   els.uploadMinutes.value = settings.uploadMinutes || 30;
+  els.publishMode.value = settings.publishMode || 'now';
+  els.publishAction.value = settings.publishAction || 'manual';
+  els.scheduleDate.value = settings.scheduleDate || todayValue();
+  els.scheduleTime.value = settings.scheduleTime || '09:00';
+  els.scheduleRandomMinutes.value = settings.scheduleRandomMinutes || 0;
+  renderScheduleConfig();
 }
 
 async function saveSettings() {
@@ -154,8 +187,22 @@ function readSettingsForm() {
     videoDir: els.videoDir.value.trim(),
     description: els.description.value,
     maxVideos: Number(els.maxVideos.value || 5),
-    uploadMinutes: Number(els.uploadMinutes.value || 30)
+    uploadMinutes: Number(els.uploadMinutes.value || 30),
+    publishMode: els.publishMode.value,
+    publishAction: els.publishAction.value,
+    scheduleDate: els.scheduleDate.value || todayValue(),
+    scheduleTime: els.scheduleTime.value || '09:00',
+    scheduleRandomMinutes: Number(els.scheduleRandomMinutes.value || 0)
   };
+}
+
+function renderScheduleConfig() {
+  els.scheduleConfig.hidden = els.publishMode.value !== 'scheduled';
+}
+
+function todayValue() {
+  const date = new Date();
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
 async function refreshBrowsers() {
@@ -177,6 +224,7 @@ async function refreshSaved() {
     const data = await api('/api/accounts');
     state.accounts = data.accounts || [];
     renderSavedTree();
+    renderRunningTasks();
     renderTaskPages();
     renderSelectedPageDetail();
   } catch (err) {
@@ -221,6 +269,8 @@ async function startSavedPage(pageId, dryRun = false) {
     return null;
   }
   state.selectedPageId = Number(pageId);
+  const page = findSavedPage(pageId);
+  if (page) state.selectedTaskAccountId = Number(page.browser_account_id);
   renderTaskPages();
   renderSelectedPageDetail();
   const videos = await scanVideos();
@@ -243,6 +293,7 @@ async function startSavedPage(pageId, dryRun = false) {
     });
     rememberJob(job);
     renderSelectedPageDetail();
+    renderRunningTasks();
     renderTaskPages();
     startPolling();
     return job;
@@ -344,7 +395,9 @@ async function stopJob() {
   if (!job) return;
   const next = await api(`/api/jobs/${job.id}/stop`, { method: 'POST' });
   rememberJob(next);
+  renderRunningTasks();
   renderSelectedPageDetail();
+  renderTaskPages();
 }
 
 async function confirmPublish() {
@@ -353,6 +406,7 @@ async function confirmPublish() {
   els.confirmPublish.disabled = true;
   const next = await api(`/api/jobs/${job.id}/confirm`, { method: 'POST' });
   rememberJob(next);
+  renderRunningTasks();
   renderSelectedPageDetail();
   renderTaskPages();
   await refreshSaved();
@@ -379,6 +433,7 @@ function startPolling() {
         if (job.finishedAt || ['finished', 'failed', 'paused_security'].includes(job.status)) state.activeJobIds.delete(job.id);
       }
       renderTaskPages();
+      renderRunningTasks();
       renderSelectedPageDetail();
       await pumpBatchQueue();
     } catch (err) {
@@ -418,6 +473,7 @@ async function pollJobOnce(jobId) {
     rememberJob(job);
     if (job.finishedAt || ['finished', 'failed', 'paused_security'].includes(job.status)) state.activeJobIds.delete(job.id);
     renderTaskPages();
+    renderRunningTasks();
     renderSelectedPageDetail();
   } catch (err) {
     appendLog('error', err.message);
@@ -558,39 +614,232 @@ function renderSavedTree() {
   });
 }
 
-function renderTaskPages() {
-  if (!els.taskPageList) return;
-  const pages = getRunnablePages();
-  els.taskPageList.innerHTML = '';
-  if (!pages.length) {
-    els.taskPageList.innerHTML = '<div class="saved-empty">暂无可执行公共主页。请先在主页维护里保存可用主页。</div>';
+function renderRunningTasks() {
+  if (!els.runningTaskList) return;
+  const runningJobs = Object.values(state.pageJobs)
+    .filter(job => job.status === 'running' && !job.finishedAt)
+    .slice(0, 3);
+  els.runningTaskList.innerHTML = '';
+  if (!runningJobs.length) {
+    els.runningTaskList.innerHTML = '<div class="saved-empty">当前没有运行中的主页。</div>';
     return;
   }
-  if (!state.selectedPageId || !pages.some(page => Number(page.id) === Number(state.selectedPageId))) {
-    state.selectedPageId = Number(pages[0].id);
-  }
-  for (const page of pages) {
-    const job = state.pageJobs[String(page.id)];
-    const lockedByAccount = !job && isBrowserBusyForPage(page.id);
-    const row = document.createElement('button');
-    row.className = `task-page-row ${Number(page.id) === Number(state.selectedPageId) ? 'active' : ''}`;
-    row.type = 'button';
-    row.dataset.id = page.id;
+  for (const job of runningJobs) {
+    const page = findSavedPage(job.pageId);
+    const row = document.createElement('div');
+    row.className = 'running-task-row';
     row.innerHTML = `
-      <div>
-        <strong>${escapeHtml(page.page_name)}</strong>
-        <span>seq ${page.seq || '-'} · ${escapeHtml(page.browser_name || page.browser_id)} · ${escapeHtml(page.asset_id)}</span>
-      </div>
-      <em class="${job?.status || (lockedByAccount ? 'account_busy' : 'idle')}">${job ? taskStatusLabel(job) : (lockedByAccount ? '账号运行中' : '待执行')}</em>
+      <button type="button" class="running-task-main" data-action="select-running" data-page-id="${job.pageId}">
+        <div>
+          <strong>${escapeHtml(page?.page_name || `Page ${job.pageId}`)}</strong>
+          <span>seq ${page?.seq || '-'} · ${escapeHtml(page?.browser_name || page?.browser_id || '-')} · ${escapeHtml(page?.asset_id || '')}</span>
+        </div>
+        <em class="${hasManualPrompt(job.logs) ? 'waiting_publish' : 'running'}">${hasManualPrompt(job.logs) ? '待人工发布' : '运行中'}</em>
+      </button>
+      <button type="button" class="danger small" data-action="stop-running" data-page-id="${job.pageId}">停止</button>
     `;
-    row.addEventListener('click', () => selectTaskPage(page.id));
-    els.taskPageList.append(row);
+    els.runningTaskList.append(row);
   }
+  els.runningTaskList.querySelectorAll('[data-action="select-running"]').forEach(button => {
+    button.addEventListener('click', () => selectTaskPage(button.dataset.pageId));
+  });
+  els.runningTaskList.querySelectorAll('[data-action="stop-running"]').forEach(button => {
+    button.addEventListener('click', event => {
+      event.stopPropagation();
+      stopPageJob(button.dataset.pageId);
+    });
+  });
+}
+
+function renderTaskPages() {
+  if (!els.taskPageList) return;
+  const accounts = getAllTaskAccounts();
+  els.taskPageList.innerHTML = '';
+  if (!accounts.length) {
+    els.taskPageList.innerHTML = '<div class="saved-empty">暂无账号或公共主页。请先刷新窗口并在主页维护里保存主页。</div>';
+    renderTaskAccountPagination(accounts);
+    return;
+  }
+  const totalPages = Math.max(1, Math.ceil(accounts.length / state.taskAccountPageSize));
+  state.taskAccountPage = Math.min(Math.max(1, state.taskAccountPage), totalPages);
+  let start = (state.taskAccountPage - 1) * state.taskAccountPageSize;
+  let pageAccounts = accounts.slice(start, start + state.taskAccountPageSize);
+  const selectedPage = findSavedPage(state.selectedPageId);
+  if (!state.selectedTaskAccountId || !accounts.some(account => Number(account.id) === Number(state.selectedTaskAccountId))) {
+    state.selectedTaskAccountId = selectedPage?.browser_account_id || pageAccounts[0]?.id || accounts[0].id;
+  }
+  const selectedAccountIndex = accounts.findIndex(account => Number(account.id) === Number(state.selectedTaskAccountId));
+  if (selectedAccountIndex >= 0) {
+    const selectedAccountPage = Math.floor(selectedAccountIndex / state.taskAccountPageSize) + 1;
+    if (selectedAccountPage !== state.taskAccountPage) {
+      state.taskAccountPage = selectedAccountPage;
+      start = (state.taskAccountPage - 1) * state.taskAccountPageSize;
+      pageAccounts = accounts.slice(start, start + state.taskAccountPageSize);
+    }
+  }
+  const selectedAccount = accounts.find(account => Number(account.id) === Number(state.selectedTaskAccountId));
+  if (!state.selectedPageId || !accounts.some(account => account.pages.some(page => Number(page.id) === Number(state.selectedPageId)))) {
+    state.selectedPageId = Number((selectedAccount || accounts[0]).pages[0].id);
+  }
+
+  for (const account of pageAccounts) {
+    const group = document.createElement('div');
+    group.className = `task-account-group ${Number(account.id) === Number(state.selectedTaskAccountId) ? 'active' : ''}`;
+
+    const accountButton = document.createElement('button');
+    accountButton.type = 'button';
+    accountButton.className = 'task-account-row';
+    accountButton.innerHTML = `
+      <div>
+        <strong>seq ${account.seq || '-'} · ${escapeHtml(account.browser_name || account.browser_id)}</strong>
+        <span>${account.pages.length} 个公共主页 · ${escapeHtml(account.enabled ? account.status : 'disabled')}</span>
+      </div>
+      <em class="${escapeHtml(accountStatusClass(account))}">${escapeHtml(accountStatusLabel(account))}</em>
+    `;
+    accountButton.addEventListener('click', () => selectTaskAccount(account.id));
+    group.append(accountButton);
+
+    if (Number(account.id) === Number(state.selectedTaskAccountId)) {
+      const pageList = document.createElement('div');
+      pageList.className = 'task-account-pages';
+      for (const page of account.pages) {
+        const job = state.pageJobs[String(page.id)];
+        const lockedByAccount = !job && isBrowserBusyForPage(page.id);
+        const row = document.createElement('div');
+        row.className = `task-page-row ${Number(page.id) === Number(state.selectedPageId) ? 'active' : ''}`;
+        row.dataset.id = page.id;
+        row.innerHTML = `
+          <button type="button" class="task-page-main" data-action="select-page" data-page-id="${page.id}">
+            <div>
+              <strong>${escapeHtml(page.page_name)}</strong>
+              <span>asset_id=${escapeHtml(page.asset_id)}</span>
+            </div>
+            <em class="${job?.status || (lockedByAccount ? 'account_busy' : 'idle')}">${job ? taskStatusLabel(job) : (lockedByAccount ? '账号运行中' : '待执行')}</em>
+          </button>
+          <div class="task-page-actions">
+            ${taskPageActionButtons(page, job, lockedByAccount)}
+          </div>
+        `;
+        pageList.append(row);
+      }
+      group.append(pageList);
+    }
+
+    els.taskPageList.append(group);
+  }
+  renderTaskAccountPagination(accounts);
+
+  els.taskPageList.querySelectorAll('[data-action="select-page"]').forEach(button => {
+    button.addEventListener('click', () => selectTaskPage(button.dataset.pageId));
+  });
+  els.taskPageList.querySelectorAll('[data-action="start-page"]').forEach(button => {
+    button.addEventListener('click', event => {
+      event.stopPropagation();
+      startSavedPage(button.dataset.pageId, false);
+    });
+  });
+  els.taskPageList.querySelectorAll('[data-action="stop-page"]').forEach(button => {
+    button.addEventListener('click', event => {
+      event.stopPropagation();
+      stopPageJob(button.dataset.pageId);
+    });
+  });
+  els.taskPageList.querySelectorAll('[data-action="queue-page"]').forEach(button => {
+    button.addEventListener('click', event => {
+      event.stopPropagation();
+      queuePage(button.dataset.pageId);
+    });
+  });
+}
+
+function taskPageActionButtons(page, job, lockedByAccount) {
+  if (!isTaskPageRunnable(page)) {
+    return `<button type="button" class="secondary small" disabled>${page.enabled ? pageStatusLabel(page.status) : '已停用'}</button>`;
+  }
+  if (job?.status === 'running' && !job.finishedAt) {
+    return `<button type="button" class="danger small" data-action="stop-page" data-page-id="${page.id}">停止</button>`;
+  }
+  if (lockedByAccount) {
+    return '<button type="button" class="secondary small" disabled>账号忙</button>';
+  }
+  if (job && ['failed', 'stopped', 'finished', 'paused_security'].includes(job.status)) {
+    return `
+      <button type="button" class="primary small" data-action="start-page" data-page-id="${page.id}">重跑</button>
+      <button type="button" class="secondary small" data-action="queue-page" data-page-id="${page.id}">加入待执行</button>
+    `;
+  }
+  if (state.batchQueue.includes(Number(page.id))) {
+    return '<button type="button" class="secondary small" disabled>已在队列</button>';
+  }
+  return `
+    <button type="button" class="primary small" data-action="start-page" data-page-id="${page.id}">开始</button>
+    <button type="button" class="secondary small" data-action="queue-page" data-page-id="${page.id}">加入待执行</button>
+  `;
+}
+
+function queuePage(pageId) {
+  const id = Number(pageId);
+  if (!id || state.batchQueue.includes(id) || isPageBusy(id)) return;
+  state.batchQueue.push(id);
+  state.batchRunning = true;
+  state.batchPaused = false;
+  updateBatchControls();
+  appendLog('queued', `已加入待执行：${findSavedPage(id)?.page_name || id}`);
+  renderTaskPages();
+  pumpBatchQueue();
+}
+
+async function stopPageJob(pageId) {
+  const job = state.pageJobs[String(pageId)];
+  if (!job?.id) return;
+  const next = await api(`/api/jobs/${job.id}/stop`, { method: 'POST' });
+  rememberJob(next);
+  renderRunningTasks();
+  renderTaskPages();
+  renderSelectedPageDetail();
+  await pumpBatchQueue();
+}
+
+function isTaskPageRunnable(page) {
+  return Boolean(page?.enabled) && !['permission_lost', 'not_found', 'disabled', 'checkpoint'].includes(page.status);
+}
+
+function renderTaskAccountPagination(accounts) {
+  if (!els.taskAccountPageInfo) return;
+  const totalPages = Math.max(1, Math.ceil(accounts.length / state.taskAccountPageSize));
+  els.taskAccountPageInfo.textContent = `第 ${state.taskAccountPage} / ${totalPages} 页`;
+  els.taskAccountPrev.disabled = state.taskAccountPage <= 1;
+  els.taskAccountNext.disabled = state.taskAccountPage >= totalPages;
+}
+
+function changeTaskAccountPage(delta) {
+  const totalPages = Math.max(1, Math.ceil(getAllTaskAccounts().length / state.taskAccountPageSize));
+  state.taskAccountPage = Math.min(Math.max(1, state.taskAccountPage + delta), totalPages);
+  const accounts = getAllTaskAccounts();
+  const start = (state.taskAccountPage - 1) * state.taskAccountPageSize;
+  const pageAccounts = accounts.slice(start, start + state.taskAccountPageSize);
+  if (!pageAccounts.some(account => Number(account.id) === Number(state.selectedTaskAccountId))) {
+    state.selectedTaskAccountId = pageAccounts[0]?.id || null;
+    state.selectedPageId = pageAccounts[0]?.pages[0]?.id || null;
+  }
+  renderTaskPages();
+  renderSelectedPageDetail();
+}
+
+function selectTaskAccount(accountId) {
+  state.selectedTaskAccountId = Number(accountId);
+  const account = getAllTaskAccounts().find(item => Number(item.id) === Number(accountId));
+  if (account && !account.pages.some(page => Number(page.id) === Number(state.selectedPageId))) {
+    state.selectedPageId = Number(account.pages[0].id);
+  }
+  renderTaskPages();
+  renderSelectedPageDetail();
 }
 
 function selectTaskPage(pageId) {
   state.selectedPageId = Number(pageId);
   const page = findSavedPage(pageId);
+  if (page) state.selectedTaskAccountId = Number(page.browser_account_id);
   if (page) loadSavedPage(page, false);
   renderTaskPages();
   renderSelectedPageDetail();
@@ -649,6 +898,28 @@ function getRunnablePages() {
   return pages;
 }
 
+function getRunnableAccounts() {
+  return state.accounts
+    .filter(account => account.enabled && !['login_failed', 'checkpoint', 'disabled'].includes(account.status))
+    .map(account => ({
+      ...account,
+      pages: (account.pages || [])
+        .filter(page => page.enabled && !['permission_lost', 'not_found', 'disabled', 'checkpoint'].includes(page.status))
+        .map(page => ({ ...page, seq: account.seq, browser_name: account.browser_name, browser_id: account.browser_id }))
+    }))
+    .filter(account => account.pages.length);
+}
+
+function getAllTaskAccounts() {
+  return state.accounts
+    .map(account => ({
+      ...account,
+      pages: (account.pages || [])
+        .map(page => ({ ...page, seq: account.seq, browser_name: account.browser_name, browser_id: account.browser_id }))
+    }))
+    .filter(account => account.pages.length);
+}
+
 function getSavedPageById(pageId) {
   return findSavedPage(pageId);
 }
@@ -663,6 +934,7 @@ function findSavedPage(id) {
 
 function loadSavedPage(page, switchToRunner = true) {
   state.selectedPageId = Number(page.id);
+  state.selectedTaskAccountId = Number(page.browser_account_id);
   els.browserId.value = page.browser_id;
   els.pageName.value = page.page_name;
   els.contentUrl.value = page.business_url;
@@ -733,7 +1005,7 @@ function pageStatusOptions(page) {
 function rememberJob(job) {
   if (job.pageId) state.pageJobs[String(job.pageId)] = job;
   if (job.id && !job.finishedAt && ['running'].includes(job.status)) state.activeJobIds.add(job.id);
-  if (job.id && (job.finishedAt || ['finished', 'failed', 'paused_security'].includes(job.status))) state.activeJobIds.delete(job.id);
+  if (job.id && (job.finishedAt || ['finished', 'failed', 'paused_security', 'stopped'].includes(job.status))) state.activeJobIds.delete(job.id);
 }
 
 function renderJobDetail(job) {
@@ -775,12 +1047,63 @@ function isBrowserBusyForPage(pageId) {
 
 function taskStatusLabel(job) {
   if (!job) return '待执行';
+  if (job.status === 'running' && hasManualSchedulePrompt(job.logs)) return '需人工设定时';
   if (job.status === 'running' && hasManualPrompt(job.logs)) return '待人工发布';
   return statusLabel(job.status);
 }
 
+function accountTaskLabel(account) {
+  const jobs = account.pages.map(page => state.pageJobs[String(page.id)]).filter(Boolean);
+  const running = jobs.find(job => job.status === 'running' && !job.finishedAt);
+  if (running) return hasManualSchedulePrompt(running.logs) ? '需人工设定时' : hasManualPrompt(running.logs) ? '待人工发布' : '运行中';
+  if (jobs.some(job => job.status === 'failed')) return '有失败';
+  if (jobs.some(job => job.status === 'paused_security')) return '安全暂停';
+  if (jobs.some(job => job.status === 'finished')) return '有完成';
+  return '待执行';
+}
+
+function accountTaskClass(account) {
+  const jobs = account.pages.map(page => state.pageJobs[String(page.id)]).filter(Boolean);
+  const running = jobs.find(job => job.status === 'running' && !job.finishedAt);
+  if (running) return hasManualPrompt(running.logs) ? 'waiting_publish' : 'running';
+  if (jobs.some(job => job.status === 'failed')) return 'failed';
+  if (jobs.some(job => job.status === 'paused_security')) return 'paused_security';
+  if (jobs.some(job => job.status === 'finished')) return 'finished';
+  return 'idle';
+}
+
+function accountStatusLabel(account) {
+  if (!account.enabled) return '已停用';
+  return {
+    active: '账号可用',
+    login_failed: '登录异常',
+    checkpoint: '需验证',
+    disabled: '已停用'
+  }[account.status] || account.status || '未知';
+}
+
+function accountStatusClass(account) {
+  if (!account.enabled || ['login_failed', 'checkpoint', 'disabled'].includes(account.status)) return 'paused_security';
+  return 'idle';
+}
+
+function pageStatusLabel(status) {
+  return {
+    active: '可用',
+    disabled: '已停用',
+    permission_lost: '无权限',
+    not_found: '不存在',
+    checkpoint: '需验证',
+    error: '异常'
+  }[status] || status || '未知';
+}
+
 function hasManualPrompt(logs) {
-  return (logs || []).some(row => /manual_publish_required|人工发布|已停在发布页/.test(row.message));
+  return (logs || []).some(row => /manual_publish_required|manual_schedule_required|人工发布|已停在发布页/.test(row.message));
+}
+
+function hasManualSchedulePrompt(logs) {
+  return (logs || []).some(row => /manual_schedule_required|需人工设定时|scheduled time was not fully set/.test(row.message));
 }
 
 function setControlsRunning(running) {
@@ -818,7 +1141,8 @@ function statusLabel(status) {
     running: '运行中',
     finished: '完成',
     failed: '失败',
-    paused_security: '安全暂停'
+    paused_security: '安全暂停',
+    stopped: '已停止'
   }[status] || '空闲';
 }
 
@@ -837,7 +1161,7 @@ function statusHint(status) {
     available: '未被任何任务使用',
     selected: '已被任务选中',
     waiting_publish: '已上传，等待人工发布确认',
-    published_confirmed: '已发布确认，后续会跳过',
+    published_confirmed: '已发布或已自动发布，后续会跳过',
     failed: '上次任务失败，可重新使用'
   }[status] || '';
 }

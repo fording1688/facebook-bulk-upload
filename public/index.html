@@ -11,6 +11,7 @@
       <aside class="sidebar">
         <div class="brand">
           <h1>Facebook 批量上传</h1>
+          <span id="appVersion" class="app-version">v2026.07.16.13</span>
           <p id="statusLine">等待连接比特浏览器 Local API</p>
         </div>
         <nav class="nav" aria-label="主菜单">
@@ -138,6 +139,46 @@
                 </div>
               </div>
 
+              <div class="divider"></div>
+
+              <div class="section-title compact">
+                <h3>发布时间</h3>
+              </div>
+
+              <div class="field">
+                <label for="publishMode">发布方式</label>
+                <select id="publishMode">
+                  <option value="now">保持立即发布</option>
+                  <option value="scheduled">设置定时发布</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="publishAction">完成后操作</label>
+                <select id="publishAction">
+                  <option value="manual">人工点击发布</option>
+                  <option value="auto">系统自动发布</option>
+                </select>
+              </div>
+
+              <div id="scheduleConfig" class="schedule-config">
+                <div class="schedule-simple-grid">
+                  <div class="field">
+                    <label for="scheduleDate">定时日期</label>
+                    <input id="scheduleDate" type="date" />
+                  </div>
+                  <div class="field">
+                    <label for="scheduleTime">定时时间</label>
+                    <input id="scheduleTime" type="time" value="09:00" />
+                  </div>
+                  <div class="field">
+                    <label for="scheduleRandomMinutes">随机分钟</label>
+                    <input id="scheduleRandomMinutes" type="number" min="0" max="180" value="0" />
+                  </div>
+                </div>
+                <p class="field-hint">定时发布会尽量自动填写；如果 Facebook 控件变化导致失败，任务会停在发布页等待人工设置。</p>
+              </div>
+
               <div class="actions">
                 <button id="saveSettings" class="primary">保存公共配置</button>
                 <button id="resetDay" class="danger">新的一天重置</button>
@@ -175,7 +216,7 @@
           <div class="task-layout">
             <section class="panel task-list-panel">
               <div class="section-title">
-                <h3>可执行公共主页</h3>
+                <h3>任务执行</h3>
               </div>
               <div class="batch-controls">
                 <label for="batchConcurrency">同时运行</label>
@@ -183,7 +224,19 @@
                 <button id="batchRun" class="primary">批量运行</button>
                 <button id="pauseBatch" class="secondary" disabled>暂停队列</button>
               </div>
+              <div class="section-title compact">
+                <h3>当前执行</h3>
+              </div>
+              <div id="runningTaskList" class="running-task-list"></div>
+              <div class="section-title compact queued-title">
+                <h3>全部账号 / 公共主页</h3>
+              </div>
               <div id="taskPageList" class="task-page-list"></div>
+              <div class="pagination task-pagination">
+                <button id="taskAccountPrev" class="secondary">上一页</button>
+                <span id="taskAccountPageInfo">第 1 / 1 页</span>
+                <button id="taskAccountNext" class="secondary">下一页</button>
+              </div>
             </section>
 
             <section class="panel task-detail-panel">

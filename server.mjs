@@ -31,6 +31,7 @@ const PUBLIC_DIR = path.join(ROOT, 'public');
 const RUNS_DIR = path.join(ROOT, 'runs');
 const DEFAULT_BIT_API = 'http://127.0.0.1:54345';
 const PORT = Number(process.env.PORT || 8787);
+const APP_VERSION = 'v2026.07.16.13';
 
 const jobs = new Map();
 
@@ -54,6 +55,11 @@ server.listen(PORT, '127.0.0.1', () => {
 });
 
 async function handleApi(req, res, url) {
+  if (req.method === 'GET' && url.pathname === '/api/version') {
+    sendJson(res, 200, { version: APP_VERSION });
+    return;
+  }
+
   if (req.method === 'GET' && url.pathname === '/api/browsers') {
     const bitApiBase = url.searchParams.get('bitApiBase') || DEFAULT_BIT_API;
     const data = await bitPost(bitApiBase, '/browser/list', { page: 0, pageSize: 100 });
@@ -165,6 +171,8 @@ async function handleApi(req, res, url) {
     const job = jobs.get(stopMatch[1]);
     if (!job) return sendJson(res, 404, { error: 'Job not found' });
     if (job.child && !job.finishedAt) {
+      job.status = 'stopped';
+      job.finishedAt = new Date().toISOString();
       job.child.kill('SIGTERM');
       pushLog(job, 'stop_requested', '已请求停止任务');
     }
@@ -248,8 +256,10 @@ async function startJob(body) {
   child.stderr.on('data', chunk => appendProcessLog(job, chunk, 'stderr'));
   child.on('exit', code => {
     job.exitCode = code;
-    job.finishedAt = new Date().toISOString();
-    job.status = code === 0 ? 'finished' : code === 2 ? 'paused_security' : 'failed';
+    job.finishedAt = job.finishedAt || new Date().toISOString();
+    if (job.status !== 'stopped') {
+      job.status = code === 0 ? 'finished' : code === 2 ? 'paused_security' : 'failed';
+    }
     if (page) {
       finishUploadJobRecord(id, job.status, code === 0 ? '' : lastErrorLine(job));
       if (job.status === 'paused_security') {
@@ -291,6 +301,15 @@ function buildConfig(body, page = null, settings = getSettings()) {
   return {
     bitApiBase: body.bitApiBase || DEFAULT_BIT_API,
     maxVideos: Math.min(Number(page ? settings.maxVideos : body.maxVideos || 5), 5),
+    publishing: {
+      mode: settings.publishMode || 'now',
+      action: settings.publishAction || 'manual',
+      date: settings.scheduleDate || '',
+      time: settings.scheduleTime || '09:00',
+      random: Number(settings.scheduleRandomMinutes || 0) > 0,
+      randomMinutes: Number(settings.scheduleRandomMinutes || 0),
+      rows: settings.scheduleRows || []
+    },
     runAllTargets: false,
     waitForManualPublishConfirmation: !body.dryRun,
     targets: [
@@ -390,8 +409,11 @@ function appendProcessLog(job, chunk, stream) {
   const text = chunk.toString();
   for (const line of text.split(/\r?\n/).filter(Boolean)) {
     pushLog(job, stream, line);
-    if (job.pageId && /manual_publish_required/.test(line)) {
+    if (job.pageId && /manual_publish_required|manual_schedule_required/.test(line)) {
       markPageVideosWaitingPublish(job.pageId);
+    }
+    if (job.pageId && /auto_publish_clicked/.test(line)) {
+      markPageVideosPublished(job.pageId);
     }
   }
 }

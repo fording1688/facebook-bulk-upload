@@ -55,6 +55,17 @@ p {
   font-weight: 780;
 }
 
+.app-version {
+  display: inline-flex;
+  margin-top: 8px;
+  border-radius: 999px;
+  padding: 3px 8px;
+  background: #eef3f5;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 760;
+}
+
 .brand p,
 .view-head p {
   color: var(--muted);
@@ -195,6 +206,26 @@ textarea:focus {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
+}
+
+.schedule-config[hidden] {
+  display: none;
+}
+
+.schedule-config {
+  margin-bottom: 14px;
+}
+
+.schedule-simple-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 120px;
+  gap: 12px;
+}
+
+.field-hint {
+  margin: -4px 0 14px;
+  color: var(--muted);
+  font-size: 13px;
 }
 
 button {
@@ -446,7 +477,11 @@ button:disabled {
 
 .task-page-list {
   display: grid;
-  gap: 10px;
+  gap: 8px;
+}
+
+.task-pagination {
+  margin-top: 12px;
 }
 
 .batch-controls {
@@ -461,35 +496,122 @@ button:disabled {
   margin: 0;
 }
 
+.task-account-group {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.task-account-group.active {
+  border-color: #b8c8d0;
+  box-shadow: none;
+}
+
+.task-account-row,
 .task-page-row {
+  display: flex;
+  align-items: center;
   width: 100%;
   height: auto;
   min-height: 74px;
   justify-content: space-between;
   gap: 14px;
-  padding: 12px;
-  border: 1px solid var(--line);
+  padding: 10px 12px;
+  border: 0;
   background: #fff;
   color: var(--ink);
   text-align: left;
 }
 
-.task-page-row.active {
-  border-color: var(--blue);
-  box-shadow: 0 0 0 3px rgba(36, 107, 254, 0.12);
+.task-page-main,
+.running-task-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: auto;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
 }
 
+.task-page-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+}
+
+button.small {
+  height: 32px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+.running-task-list {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.running-task-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px;
+  background: #fff;
+}
+
+.task-account-row {
+  min-height: 58px;
+}
+
+.task-account-pages {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  background: #f8fafb;
+  border-top: 1px solid var(--line);
+}
+
+.task-account-pages .task-page-row {
+  min-height: 52px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+}
+
+.task-page-row.active {
+  border-color: var(--blue);
+  box-shadow: inset 3px 0 0 var(--blue);
+}
+
+.task-account-row strong,
+.task-account-row span,
+.task-page-main strong,
+.task-page-main span,
+.running-task-main strong,
+.running-task-main span,
 .task-page-row strong,
 .task-page-row span {
   display: block;
 }
 
+.task-account-row span,
+.task-page-main span,
+.running-task-main span,
 .task-page-row span {
   margin-top: 4px;
   color: var(--muted);
   font-weight: 560;
 }
 
+.task-account-row em,
+.task-page-main em,
+.running-task-main em,
 .task-page-row em {
   flex: 0 0 auto;
   border-radius: 999px;
@@ -499,25 +621,50 @@ button:disabled {
   font-style: normal;
 }
 
+.task-account-row em.running,
+.task-page-main em.running,
+.running-task-main em.running,
 .task-page-row em.running {
   background: #e7f0ff;
   color: var(--blue);
 }
 
+.task-account-row em.waiting_publish,
+.task-page-main em.waiting_publish,
+.running-task-main em.waiting_publish,
+.task-page-row em.waiting_publish {
+  background: #e7f0ff;
+  color: var(--blue);
+}
+
+.task-account-row em.account_busy,
+.task-page-main em.account_busy,
 .task-page-row em.account_busy {
   background: #fff4df;
   color: #9a6500;
 }
 
+.task-account-row em.finished,
+.task-page-main em.finished,
 .task-page-row em.finished {
   background: #e9f7ef;
   color: var(--green);
 }
 
+.task-account-row em.failed,
+.task-account-row em.paused_security,
+.task-page-main em.failed,
+.task-page-main em.paused_security,
 .task-page-row em.failed,
 .task-page-row em.paused_security {
   background: #fdeceb;
   color: var(--red);
+}
+
+.task-page-main em.stopped,
+.task-page-row em.stopped {
+  background: #eef3f5;
+  color: var(--muted);
 }
 
 .detail-head {
