@@ -118,5 +118,105 @@
         "name": "994.mp4"
       }
     ]
+  },
+  {
+    "at": "2026-07-18T10:36:05.410Z",
+    "target": {
+      "name": "22--1",
+      "browserId": "006f4cc9540042a09cf56b5b795968f1",
+      "contentUrl": "https://business.facebook.com/latest/bulk_upload_composer?asset_id=1212812578582449",
+      "videoDir": "/Users/fording/Downloads/facebook"
+    },
+    "status": "auto_published",
+    "videos": [
+      {
+        "path": "/Users/fording/Downloads/facebook/563.mp4",
+        "name": "563.mp4"
+      },
+      {
+        "path": "/Users/fording/Downloads/facebook/566.mp4",
+        "name": "566.mp4"
+      }
+    ]
+  },
+  {
+    "at": "2026-07-18T10:38:51.240Z",
+    "target": {
+      "name": "22--2",
+      "browserId": "006f4cc9540042a09cf56b5b795968f1",
+      "contentUrl": "https://business.facebook.com/latest/bulk_upload_composer?asset_id=1213394945189504",
+      "videoDir": "/Users/fording/Downloads/facebook"
+    },
+    "status": "auto_published",
+    "videos": [
+      {
+        "path": "/Users/fording/Downloads/facebook/547.mp4",
+        "name": "547.mp4"
+      },
+      {
+        "path": "/Users/fording/Downloads/facebook/552.mp4",
+        "name": "552.mp4"
+      }
+    ]
+  },
+  {
+    "at": "2026-07-18T10:59:05.321Z",
+    "target": {
+      "name": "22--1",
+      "browserId": "006f4cc9540042a09cf56b5b795968f1",
+      "contentUrl": "https://business.facebook.com/latest/bulk_upload_composer?asset_id=1212812578582449",
+      "videoDir": "/Users/fording/Downloads/facebook"
+    },
+    "status": "auto_published",
+    "videos": [
+      {
+        "path": "/Users/fording/Downloads/facebook/563.mp4",
+        "name": "563.mp4"
+      },
+      {
+        "path": "/Users/fording/Downloads/facebook/566.mp4",
+        "name": "566.mp4"
+      }
+    ]
+  },
+  {
+    "at": "2026-07-18T11:00:42.724Z",
+    "target": {
+      "name": "22--2",
+      "browserId": "006f4cc9540042a09cf56b5b795968f1",
+      "contentUrl": "https://business.facebook.com/latest/bulk_upload_composer?asset_id=1213394945189504",
+      "videoDir": "/Users/fording/Downloads/facebook"
+    },
+    "status": "auto_published",
+    "videos": [
+      {
+        "path": "/Users/fording/Downloads/facebook/568.mp4",
+        "name": "568.mp4"
+      },
+      {
+        "path": "/Users/fording/Downloads/facebook/57.mp4",
+        "name": "57.mp4"
+      }
+    ]
+  },
+  {
+    "at": "2026-07-18T11:02:05.872Z",
+    "target": {
+      "name": "19--1",
+      "browserId": "90098109447d406f9dd2ba5a72ccbe61",
+      "contentUrl": "https://business.facebook.com/latest/bulk_upload_composer?asset_id=1219594971238259",
+      "videoDir": "/Users/fording/Downloads/facebook"
+    },
+    "status": "auto_published",
+    "videos": [
+      {
+        "path": "/Users/fording/Downloads/facebook/547.mp4",
+        "name": "547.mp4"
+      },
+      {
+        "path": "/Users/fording/Downloads/facebook/552.mp4",
+        "name": "552.mp4"
+      }
+    ]
   }
 ]

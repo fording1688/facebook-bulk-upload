@@ -1,0 +1,25 @@
+{"at":"2026-07-18T10:35:05.984Z","event":"run_started","data":{"configPath":"/Users/fording/work/xcode_work/facebook-bulk-upload/runs/job-1784370905777-f69993.json","dryRun":false}}
+{"at":"2026-07-18T10:35:05.985Z","event":"target_started","data":{"name":"22--1","browserId":"006f4cc9540042a09cf56b5b795968f1","contentUrl":"https://business.facebook.com/latest/bulk_upload_composer?asset_id=1212812578582449","videoDir":"/Users/fording/Downloads/facebook"}}
+{"at":"2026-07-18T10:35:05.990Z","event":"videos_selected","data":{"count":2,"files":["563.mp4","566.mp4"]}}
+{"at":"2026-07-18T10:35:06.000Z","event":"browser_opened","data":{"seq":22,"name":"","http":"127.0.0.1:63611","pid":61934}}
+{"at":"2026-07-18T10:35:06.333Z","event":"navigate","data":{"url":"https://business.facebook.com/latest/bulk_upload_composer?asset_id=1212812578582449","attempt":1}}
+{"at":"2026-07-18T10:35:14.751Z","event":"bulk_upload_composer_direct_navigate","data":{"url":"https://business.facebook.com/latest/bulk_upload_composer?asset_id=1212812578582449","attempt":1}}
+{"at":"2026-07-18T10:35:19.111Z","event":"bulk_upload_composer_ready","data":{"url":"https://business.facebook.com/latest/bulk_upload_composer?asset_id=1212812578582449","fileInputCount":1}}
+{"at":"2026-07-18T10:35:19.115Z","event":"upload_files_checked","data":{"count":2,"files":[{"name":"563.mp4","sizeMb":5},{"name":"566.mp4","sizeMb":5}],"totalMb":10,"missing":[]}}
+{"at":"2026-07-18T10:35:19.146Z","event":"filechooser_trigger_candidates","data":{"count":8}}
+{"at":"2026-07-18T10:35:19.159Z","event":"add_videos_button_click","data":{"timeoutMs":180000}}
+{"at":"2026-07-18T10:35:20.911Z","event":"files_set_on_chooser","data":{"count":2}}
+{"at":"2026-07-18T10:35:20.923Z","event":"upload_waiting","data":{"elapsedSec":0,"noProgressSec":0,"visibleFileCount":0,"expectedCount":2,"maxPercent":0,"percentCompleteCount":0,"visibleDescriptionFieldCount":0}}
+{"at":"2026-07-18T10:35:40.965Z","event":"upload_ready_detected","data":{"elapsedSec":20,"visibleFileCount":2,"expectedCount":2,"percentCompleteCount":2,"maxPercent":100,"visibleDescriptionFieldCount":0}}
+{"at":"2026-07-18T10:35:41.184Z","event":"descriptions_filled","data":{"requestedCount":2,"filledCount":2,"hasDescription":true,"verifiedCount":2}}
+{"at":"2026-07-18T10:35:41.194Z","event":"copyright_check_waiting","data":{"elapsedSec":0,"readyCount":0,"expectedCount":2,"rows":[{"file":"563.mp4","found":true,"greenIndicatorCount":0,"orangeIndicatorCount":0,"progressBarCount":1,"ready":false},{"file":"566.mp4","found":true,"greenIndicatorCount":0,"orangeIndicatorCount":0,"progressBarCount":1,"ready":false}]}}
+{"at":"2026-07-18T10:35:59.289Z","event":"copyright_check_ready_detected","data":{"elapsedSec":18,"readyCount":2,"expectedCount":2,"rows":[{"file":"563.mp4","found":true,"greenIndicatorCount":10,"orangeIndicatorCount":0,"progressBarCount":0,"ready":true},{"file":"566.mp4","found":true,"greenIndicatorCount":5,"orangeIndicatorCount":0,"progressBarCount":0,"ready":true}]}}
+{"at":"2026-07-18T10:35:59.290Z","event":"schedule_skipped","data":{"mode":"now"}}
+{"at":"2026-07-18T10:35:59.304Z","event":"copyright_check_waiting","data":{"elapsedSec":0,"readyCount":2,"expectedCount":2,"rows":[{"file":"563.mp4","found":true,"greenIndicatorCount":10,"orangeIndicatorCount":0,"progressBarCount":0,"ready":true},{"file":"566.mp4","found":true,"greenIndicatorCount":5,"orangeIndicatorCount":0,"progressBarCount":0,"ready":true}]}}
+{"at":"2026-07-18T10:36:02.328Z","event":"copyright_check_ready_detected","data":{"elapsedSec":3,"readyCount":2,"expectedCount":2,"rows":[{"file":"563.mp4","found":true,"greenIndicatorCount":10,"orangeIndicatorCount":0,"progressBarCount":0,"ready":true},{"file":"566.mp4","found":true,"greenIndicatorCount":5,"orangeIndicatorCount":0,"progressBarCount":0,"ready":true}]}}
+{"at":"2026-07-18T10:36:05.413Z","event":"auto_publish_clicked","data":{"message":"Publish button was clicked automatically.","scheduleResult":{"enabled":false,"ok":true,"requiresManualSchedule":false},"files":["563.mp4","566.mp4"]}}
+{"at":"2026-07-18T10:36:14.225Z","event":"post_publish_dialog_closed","data":{"name":"22--1","browserId":"006f4cc9540042a09cf56b5b795968f1","contentUrl":"https://business.facebook.com/latest/bulk_upload_composer?asset_id=1212812578582449","videoDir":"/Users/fording/Downloads/facebook"}}
+{"at":"2026-07-18T10:36:14.269Z","event":"upload_page_closed","data":{"name":"22--1","browserId":"006f4cc9540042a09cf56b5b795968f1","contentUrl":"https://business.facebook.com/latest/bulk_upload_composer?asset_id=1212812578582449","videoDir":"/Users/fording/Downloads/facebook"}}
+{"at":"2026-07-18T10:36:14.272Z","event":"cdp_session_finished","data":{"note":"Leaving BitBrowser window open"}}
+{"at":"2026-07-18T10:36:14.272Z","event":"target_finished","data":{"name":"22--1","browserId":"006f4cc9540042a09cf56b5b795968f1","contentUrl":"https://business.facebook.com/latest/bulk_upload_composer?asset_id=1212812578582449","videoDir":"/Users/fording/Downloads/facebook"}}
+{"at":"2026-07-18T10:36:14.273Z","event":"run_finished","data":{"targetCount":1}}

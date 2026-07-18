@@ -1,0 +1,57 @@
+{
+  "bitApiBase": "http://127.0.0.1:54345",
+  "maxVideos": 1,
+  "publishing": {
+    "mode": "now",
+    "action": "auto",
+    "date": "2026-07-16",
+    "time": "09:00",
+    "random": false,
+    "randomMinutes": 0,
+    "rows": [
+      {
+        "index": 1,
+        "dayOffset": 0,
+        "time": "09:00"
+      },
+      {
+        "index": 2,
+        "dayOffset": 0,
+        "time": "11:00"
+      },
+      {
+        "index": 3,
+        "dayOffset": 0,
+        "time": "13:00"
+      },
+      {
+        "index": 4,
+        "dayOffset": 0,
+        "time": "15:00"
+      },
+      {
+        "index": 5,
+        "dayOffset": 0,
+        "time": "17:00"
+      }
+    ]
+  },
+  "runAllTargets": false,
+  "waitForManualPublishConfirmation": true,
+  "targets": [
+    {
+      "name": "20--Notifications",
+      "browserId": "db529d6e7b9144c2b7dc1855332e0805",
+      "contentUrl": "https://business.facebook.com/latest/bulk_upload_composer?asset_id=61592079296009",
+      "videoDir": "/Users/fording/Downloads/facebook",
+      "description": "https://eng.moboreels.com/WOvO2/LEUC",
+      "videoFiles": [
+        "/Users/fording/Downloads/facebook/99.mp4"
+      ]
+    }
+  ],
+  "timeouts": {
+    "navigationMs": 90000,
+    "uploadMs": 1800000
+  }
+}

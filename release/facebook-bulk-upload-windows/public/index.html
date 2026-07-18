@@ -11,7 +11,7 @@
       <aside class="sidebar">
         <div class="brand">
           <h1>Facebook 批量上传</h1>
-          <span id="appVersion" class="app-version">v2026.07.16.13</span>
+          <span id="appVersion" class="app-version">v2026.07.16.18</span>
           <p id="statusLine">等待连接比特浏览器 Local API</p>
         </div>
         <nav class="nav" aria-label="主菜单">
@@ -77,6 +77,32 @@
               <div class="actions">
                 <button id="savePage" class="primary">保存主页</button>
               </div>
+
+              <div class="divider"></div>
+
+              <div class="section-title compact">
+                <h3>Facebook 新建主页助手</h3>
+              </div>
+              <div class="split">
+                <div class="field">
+                  <label for="createPageName">新主页名称</label>
+                  <input id="createPageName" placeholder="例如 Drama S3" />
+                </div>
+                <div class="field">
+                  <label for="createPageCategory">主页分类</label>
+                  <input id="createPageCategory" placeholder="例如 Video creator" />
+                </div>
+              </div>
+              <div class="field">
+                <label for="createPageBio">主页简介</label>
+                <textarea id="createPageBio" rows="4" placeholder="可选。打开 Facebook 创建页后尽量预填，不会点击最终创建。"></textarea>
+              </div>
+              <div class="actions import-actions">
+                <button id="openCreatePage" class="primary">打开并预填</button>
+                <button id="detectCreatedPage" class="secondary">检测新主页 ID</button>
+                <button id="copyCreateName" class="secondary">使用上方主页名称</button>
+              </div>
+              <p id="createPageResult" class="form-note"></p>
 
               <div class="divider"></div>
 
@@ -178,6 +204,27 @@
                 </div>
                 <p class="field-hint">定时发布会尽量自动填写；如果 Facebook 控件变化导致失败，任务会停在发布页等待人工设置。</p>
               </div>
+
+              <div class="divider"></div>
+
+              <div class="section-title compact">
+                <h3>节奏保护</h3>
+              </div>
+              <div class="split">
+                <div class="field">
+                  <label for="batchDelayMinSec">任务间隔最小秒</label>
+                  <input id="batchDelayMinSec" type="number" min="0" max="3600" value="30" />
+                </div>
+                <div class="field">
+                  <label for="batchDelayMaxSec">任务间隔最大秒</label>
+                  <input id="batchDelayMaxSec" type="number" min="0" max="3600" value="120" />
+                </div>
+              </div>
+              <div class="field">
+                <label for="dailyAccountPageLimit">每账号每日最多主页数</label>
+                <input id="dailyAccountPageLimit" type="number" min="1" max="999" value="6" />
+              </div>
+              <p class="field-hint">只影响“批量运行”队列。单独点某个主页开始时不强制拦截，方便你人工处理异常。</p>
 
               <div class="actions">
                 <button id="saveSettings" class="primary">保存公共配置</button>

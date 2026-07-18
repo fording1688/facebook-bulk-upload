@@ -100,7 +100,10 @@ const DEFAULT_SETTINGS = {
   scheduleTime: '09:00',
   scheduleRandom: '0',
   scheduleRandomMinutes: '0',
-  scheduleRows: '[]'
+  scheduleRows: '[]',
+  batchDelayMinSec: '30',
+  batchDelayMaxSec: '120',
+  dailyAccountPageLimit: '6'
 };
 
 ensureDefaultSettings();
@@ -120,11 +123,16 @@ export function getSettings() {
     scheduleTime: /^\d{2}:\d{2}$/.test(settings.scheduleTime || '') ? settings.scheduleTime : '09:00',
     scheduleRandom: settings.scheduleRandom === '1',
     scheduleRandomMinutes: Math.max(0, Number(settings.scheduleRandomMinutes || 0)),
-    scheduleRows: parseScheduleRows(settings.scheduleRows)
+    scheduleRows: parseScheduleRows(settings.scheduleRows),
+    batchDelayMinSec: Math.max(0, Number(settings.batchDelayMinSec || 0)),
+    batchDelayMaxSec: Math.max(0, Number(settings.batchDelayMaxSec || settings.batchDelayMinSec || 0)),
+    dailyAccountPageLimit: Math.max(1, Number(settings.dailyAccountPageLimit || 6))
   };
 }
 
 export function updateSettings(input) {
+  const delayMin = Math.max(0, Number(input.batchDelayMinSec || 0));
+  const delayMax = Math.max(delayMin, Number(input.batchDelayMaxSec || delayMin));
   const next = {
     videoDir: input.videoDir || '',
     description: input.description || '',
@@ -136,7 +144,10 @@ export function updateSettings(input) {
     scheduleTime: /^\d{2}:\d{2}$/.test(String(input.scheduleTime || '')) ? String(input.scheduleTime) : '09:00',
     scheduleRandom: Number(input.scheduleRandomMinutes || 0) > 0 ? '1' : '0',
     scheduleRandomMinutes: String(Math.max(0, Number(input.scheduleRandomMinutes || 0))),
-    scheduleRows: JSON.stringify(normalizeScheduleRows(input.scheduleRows, clampMaxVideos(input.maxVideos || 5)))
+    scheduleRows: JSON.stringify(normalizeScheduleRows(input.scheduleRows, clampMaxVideos(input.maxVideos || 5))),
+    batchDelayMinSec: String(delayMin),
+    batchDelayMaxSec: String(delayMax),
+    dailyAccountPageLimit: String(Math.max(1, Number(input.dailyAccountPageLimit || 6)))
   };
   const stmt = db.prepare(`
     INSERT INTO app_settings (key, value, updated_at)

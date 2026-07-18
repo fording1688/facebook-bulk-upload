@@ -6,6 +6,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
 import {
   createUploadJobRecord,
   finishUploadJobRecord,
@@ -31,7 +32,7 @@ const PUBLIC_DIR = path.join(ROOT, 'public');
 const RUNS_DIR = path.join(ROOT, 'runs');
 const DEFAULT_BIT_API = 'http://127.0.0.1:54345';
 const PORT = Number(process.env.PORT || 8787);
-const APP_VERSION = 'v2026.07.16.13';
+const APP_VERSION = 'v2026.07.16.18';
 
 const jobs = new Map();
 
@@ -108,6 +109,20 @@ async function handleApi(req, res, url) {
     const body = await readBody(req);
     const result = importPagesFromText(body.text || '');
     sendJson(res, 200, { ...result, accounts: listAccountsWithPages() });
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/page-create/open') {
+    const body = await readBody(req);
+    const result = await openPageCreationAssistant(body);
+    sendJson(res, 200, result);
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/page-create/detect') {
+    const body = await readBody(req);
+    const result = await detectCreatedFacebookPage(body);
+    sendJson(res, 200, result);
     return;
   }
 
@@ -202,6 +217,257 @@ function publicBrowser(browser) {
     closeTime: browser.closeTime || '',
     operTime: browser.operTime || ''
   };
+}
+
+async function openPageCreationAssistant(body) {
+  const bitApiBase = body.bitApiBase || DEFAULT_BIT_API;
+  const browserId = String(body.browserId || '').trim();
+  if (!browserId) throw new Error('请先选择比特浏览器窗口');
+
+  const pageName = String(body.pageName || '').trim();
+  if (!pageName) throw new Error('请填写要创建的主页名称');
+
+  const createUrl = String(body.createUrl || 'https://www.facebook.com/pages/creation/').trim();
+  const opened = await bitPost(bitApiBase, '/browser/open', { id: browserId });
+  if (!opened.data?.ws) throw new Error(`比特浏览器打开失败：${JSON.stringify(opened).slice(0, 500)}`);
+
+  const browser = await chromium.connectOverCDP(opened.data.ws);
+  const context = browser.contexts()[0] || await browser.newContext();
+  const page = await context.newPage();
+  await page.goto(createUrl, { waitUntil: 'domcontentloaded', timeout: 90000 });
+  await page.waitForLoadState('networkidle', { timeout: 30000 }).catch(() => {});
+  await page.waitForTimeout(2500);
+
+  const fillResult = await fillPageCreationDraft(page, {
+    pageName,
+    bio: String(body.bio || '').trim()
+  });
+  const categoryResult = await selectPageCreationCategory(page, String(body.category || '').trim());
+
+  return {
+    ok: true,
+    url: page.url(),
+    browser: {
+      seq: opened.data?.seq,
+      name: opened.data?.name || '',
+      id: browserId
+    },
+    fillResult: {
+      ...fillResult,
+      category: categoryResult
+    }
+  };
+}
+
+async function detectCreatedFacebookPage(body) {
+  const bitApiBase = body.bitApiBase || DEFAULT_BIT_API;
+  const browserId = String(body.browserId || '').trim();
+  if (!browserId) throw new Error('请先选择比特浏览器窗口');
+
+  const opened = await bitPost(bitApiBase, '/browser/open', { id: browserId });
+  if (!opened.data?.ws) throw new Error(`比特浏览器打开失败：${JSON.stringify(opened).slice(0, 500)}`);
+
+  const browser = await chromium.connectOverCDP(opened.data.ws);
+  const context = browser.contexts()[0] || await browser.newContext();
+  const pages = context.pages().filter(page => !page.isClosed?.());
+  const scans = [];
+  for (const page of pages) {
+    scans.push(await scanFacebookPageIdentity(page).catch(err => ({ url: page.url(), error: err.message })));
+  }
+  const match = scans.find(item => item.assetId && /facebook\.com|business\.facebook\.com/i.test(item.url || ''))
+    || scans.find(item => item.assetId);
+  if (!match?.assetId) {
+    throw new Error('没有检测到新主页 ID。请确认当前比特窗口停在刚创建成功的 Facebook 主页或 Business Suite 页面。');
+  }
+
+  return {
+    assetId: match.assetId,
+    pageName: match.pageName || '',
+    sourceUrl: match.sourceUrl || match.url || '',
+    uploadUrl: `https://business.facebook.com/latest/bulk_upload_composer?asset_id=${encodeURIComponent(match.assetId)}`,
+    scans
+  };
+}
+
+async function scanFacebookPageIdentity(page) {
+  await page.waitForLoadState('domcontentloaded', { timeout: 10000 }).catch(() => {});
+  return page.evaluate(() => {
+    const extractId = value => {
+      const raw = String(value || '').trim();
+      if (!raw) return '';
+      try {
+        const url = new URL(raw, window.location.href);
+        const direct = url.searchParams.get('asset_id')
+          || url.searchParams.get('page_id')
+          || url.searchParams.get('id');
+        if (direct && /^\d{5,}$/.test(direct)) return direct;
+        const pathMatch = url.pathname.match(/\/(?:pages|profile\.php|page)\/(?:[^/]+\/)?(\d{5,})/i);
+        if (pathMatch) return pathMatch[1];
+      } catch {}
+      const textMatch = raw.match(/(?:asset_id|page_id|id)=(\d{5,})/i);
+      return textMatch ? textMatch[1] : '';
+    };
+
+    const currentUrl = window.location.href;
+    const currentId = extractId(currentUrl);
+    const links = [...document.querySelectorAll('a[href]')]
+      .map(link => link.href)
+      .filter(Boolean)
+      .slice(0, 300);
+    const linkMatch = links
+      .map(href => ({ href, id: extractId(href) }))
+      .find(item => item.id);
+    const title = String(document.title || '').replace(/\s*\|\s*Facebook.*$/i, '').trim();
+    const h1 = [...document.querySelectorAll('h1, [role="heading"]')]
+      .map(el => String(el.textContent || '').trim())
+      .find(text => text && text.length <= 80) || '';
+
+    return {
+      url: currentUrl,
+      assetId: currentId || linkMatch?.id || '',
+      sourceUrl: currentId ? currentUrl : linkMatch?.href || '',
+      pageName: h1 || title
+    };
+  });
+}
+
+async function fillPageCreationDraft(page, draft) {
+  return page.evaluate(({ pageName, bio }) => {
+    const isVisible = el => {
+      const rect = el.getBoundingClientRect();
+      const style = window.getComputedStyle(el);
+      return rect.width >= 120
+        && rect.height >= 20
+        && style.visibility !== 'hidden'
+        && style.display !== 'none'
+        && el.getAttribute('aria-hidden') !== 'true'
+        && !el.disabled;
+    };
+    const setNativeValue = (element, nextValue) => {
+      const prototype = element instanceof HTMLTextAreaElement
+        ? HTMLTextAreaElement.prototype
+        : element instanceof HTMLInputElement
+          ? HTMLInputElement.prototype
+          : null;
+      const descriptor = prototype ? Object.getOwnPropertyDescriptor(prototype, 'value') : null;
+      if (descriptor?.set) descriptor.set.call(element, nextValue);
+      else if ('value' in element) element.value = nextValue;
+      else element.textContent = nextValue;
+      element.focus();
+      element.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: nextValue }));
+      element.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+
+    const fields = [...document.querySelectorAll('textarea, input:not([type]), input[type="text"], [contenteditable="true"], [role="textbox"], [aria-multiline="true"]')]
+      .filter(el => {
+        const type = String(el.getAttribute('type') || '').toLowerCase();
+        const tag = el.tagName.toLowerCase();
+        return isVisible(el)
+          && type !== 'search'
+          && type !== 'file'
+          && tag !== 'button'
+          && String(el.value || el.textContent || '').trim().length < 300;
+      })
+      .map(el => ({ el, rect: el.getBoundingClientRect(), tag: el.tagName.toLowerCase() }))
+      .sort((a, b) => a.rect.top - b.rect.top || a.rect.left - b.rect.left);
+
+    const assignments = [];
+    const used = new Set();
+    const fillAt = (index, value, label) => {
+      if (!value || !fields[index] || used.has(index)) return false;
+      setNativeValue(fields[index].el, value);
+      used.add(index);
+      assignments.push({ label, index, valueLength: value.length });
+      return true;
+    };
+
+    fillAt(0, pageName, 'pageName');
+
+    if (bio) {
+      const bioIndex = fields.findIndex((item, index) => !used.has(index)
+        && (item.tag === 'textarea' || item.rect.height >= 48 || item.el.getAttribute('aria-multiline') === 'true'));
+      fillAt(bioIndex >= 0 ? bioIndex : 1, bio, 'bio');
+    }
+
+    return {
+      fieldCount: fields.length,
+      assignments
+    };
+  }, draft).catch(err => ({ fieldCount: 0, assignments: [], error: err.message }));
+}
+
+async function selectPageCreationCategory(page, category) {
+  if (!category) return { ok: false, reason: 'empty' };
+
+  const key = await page.evaluate(() => {
+    const isVisible = el => {
+      const rect = el.getBoundingClientRect();
+      const style = window.getComputedStyle(el);
+      return rect.width >= 180
+        && rect.height >= 42
+        && style.visibility !== 'hidden'
+        && style.display !== 'none'
+        && el.getAttribute('aria-hidden') !== 'true'
+        && !el.disabled;
+    };
+    const fields = [...document.querySelectorAll('input:not([type]), input[type="text"], [role="combobox"], [role="textbox"], [contenteditable="true"]')]
+      .filter(isVisible)
+      .map(el => ({ el, rect: el.getBoundingClientRect(), text: String(el.value || el.textContent || '').trim() }))
+      .filter(item => item.text.length < 200)
+      .sort((a, b) => a.rect.top - b.rect.top || a.rect.left - b.rect.left);
+    const target = fields[1]?.el || fields[0]?.el;
+    if (!target) return '';
+    const id = `codex-create-category-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    target.setAttribute('data-codex-create-category', id);
+    return id;
+  }).catch(() => '');
+
+  if (!key) return { ok: false, reason: 'field_not_found' };
+  const locator = page.locator(`[data-codex-create-category="${key}"]`).first();
+  await locator.click({ timeout: 10000 }).catch(() => null);
+  const modifier = process.platform === 'darwin' ? 'Meta+A' : 'Control+A';
+  await page.keyboard.press(modifier).catch(() => null);
+  await page.keyboard.insertText(category).catch(() => null);
+  await page.waitForTimeout(1800);
+
+  const selected = await page.evaluate(searchText => {
+    const isVisible = el => {
+      const rect = el.getBoundingClientRect();
+      const style = window.getComputedStyle(el);
+      return rect.width >= 80
+        && rect.height >= 18
+        && style.visibility !== 'hidden'
+        && style.display !== 'none'
+        && el.getAttribute('aria-hidden') !== 'true';
+    };
+    const input = document.querySelector('[data-codex-create-category]');
+    const inputRect = input?.getBoundingClientRect();
+    const lower = String(searchText || '').toLowerCase();
+    const candidates = [...document.querySelectorAll('[role="option"], [role="listbox"] [role="button"], [role="menuitem"], li, div[tabindex]')]
+      .filter(isVisible)
+      .map(el => ({ el, rect: el.getBoundingClientRect(), text: String(el.textContent || '').trim() }))
+      .filter(item => item.text && item.text.length <= 120)
+      .filter(item => !inputRect || item.rect.top >= inputRect.top)
+      .sort((a, b) => {
+        const aExact = a.text.toLowerCase().includes(lower) ? 0 : 1;
+        const bExact = b.text.toLowerCase().includes(lower) ? 0 : 1;
+        return aExact - bExact || a.rect.top - b.rect.top || a.rect.left - b.rect.left;
+      });
+    const target = candidates[0]?.el;
+    if (!target) return false;
+    target.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    target.click();
+    target.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    return true;
+  }, category).catch(() => false);
+
+  if (!selected) {
+    await page.keyboard.press('ArrowDown').catch(() => null);
+    await page.keyboard.press('Enter').catch(() => null);
+    await page.waitForTimeout(800);
+  }
+
+  return { ok: true, selected };
 }
 
 async function startJob(body) {

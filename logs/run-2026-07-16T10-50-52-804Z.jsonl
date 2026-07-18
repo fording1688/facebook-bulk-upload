@@ -1,0 +1,20 @@
+{"at":"2026-07-16T10:50:52.805Z","event":"run_started","data":{"configPath":"/Users/fording/work/xcode_work/facebook-bulk-upload/runs/job-1784199052528-7d7a40.json","dryRun":false}}
+{"at":"2026-07-16T10:50:52.806Z","event":"target_started","data":{"name":"20--Page 1150308948174025","browserId":"db529d6e7b9144c2b7dc1855332e0805","contentUrl":"https://business.facebook.com/latest/bulk_upload_composer?asset_id=1150308948174025","videoDir":"/Users/fording/Downloads/facebook"}}
+{"at":"2026-07-16T10:50:52.806Z","event":"videos_selected","data":{"count":1,"files":["995.mp4"]}}
+{"at":"2026-07-16T10:50:52.820Z","event":"browser_opened","data":{"seq":20,"name":"","http":"127.0.0.1:63820","pid":62002}}
+{"at":"2026-07-16T10:50:53.159Z","event":"navigate","data":{"url":"https://business.facebook.com/latest/bulk_upload_composer?asset_id=1150308948174025","attempt":1}}
+{"at":"2026-07-16T10:51:00.470Z","event":"bulk_upload_composer_direct_navigate","data":{"url":"https://business.facebook.com/latest/bulk_upload_composer?asset_id=1150308948174025","attempt":1}}
+{"at":"2026-07-16T10:51:05.292Z","event":"bulk_upload_composer_ready","data":{"url":"https://business.facebook.com/latest/bulk_upload_composer?asset_id=1150308948174025","fileInputCount":1}}
+{"at":"2026-07-16T10:51:05.296Z","event":"upload_files_checked","data":{"count":1,"files":[{"name":"995.mp4","sizeMb":5}],"totalMb":5,"missing":[]}}
+{"at":"2026-07-16T10:51:05.328Z","event":"filechooser_trigger_candidates","data":{"count":8}}
+{"at":"2026-07-16T10:51:05.341Z","event":"add_videos_button_click","data":{"timeoutMs":180000}}
+{"at":"2026-07-16T10:51:20.366Z","event":"add_videos_button_click","data":{"timeoutMs":180000}}
+{"at":"2026-07-16T10:51:35.398Z","event":"add_videos_button_click","data":{"timeoutMs":180000}}
+{"at":"2026-07-16T10:51:50.475Z","event":"add_videos_button_click","data":{"timeoutMs":180000}}
+{"at":"2026-07-16T10:52:05.507Z","event":"add_videos_button_click","data":{"timeoutMs":180000}}
+{"at":"2026-07-16T10:52:20.534Z","event":"add_videos_button_click","data":{"timeoutMs":180000}}
+{"at":"2026-07-16T10:52:35.554Z","event":"add_videos_button_click","data":{"timeoutMs":180000}}
+{"at":"2026-07-16T10:52:50.580Z","event":"add_videos_button_click","data":{"timeoutMs":180000}}
+{"at":"2026-07-16T10:53:06.319Z","event":"files_set_on_input_quick","data":{"count":1,"attempt":1,"timeoutMs":30000}}
+{"at":"2026-07-16T10:53:06.326Z","event":"upload_waiting","data":{"elapsedSec":0,"noProgressSec":0,"visibleFileCount":0,"expectedCount":1,"maxPercent":0,"percentCompleteCount":0,"visibleDescriptionFieldCount":2}}
+{"at":"2026-07-16T10:53:36.406Z","event":"upload_waiting","data":{"elapsedSec":30,"noProgressSec":30,"visibleFileCount":0,"expectedCount":1,"maxPercent":0,"percentCompleteCount":0,"visibleDescriptionFieldCount":2}}

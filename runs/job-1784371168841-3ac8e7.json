@@ -1,0 +1,58 @@
+{
+  "bitApiBase": "http://127.0.0.1:54345",
+  "maxVideos": 2,
+  "publishing": {
+    "mode": "now",
+    "action": "auto",
+    "date": "2026-07-16",
+    "time": "09:00",
+    "random": false,
+    "randomMinutes": 0,
+    "rows": [
+      {
+        "index": 1,
+        "dayOffset": 0,
+        "time": "09:00"
+      },
+      {
+        "index": 2,
+        "dayOffset": 0,
+        "time": "11:00"
+      },
+      {
+        "index": 3,
+        "dayOffset": 0,
+        "time": "13:00"
+      },
+      {
+        "index": 4,
+        "dayOffset": 0,
+        "time": "15:00"
+      },
+      {
+        "index": 5,
+        "dayOffset": 0,
+        "time": "17:00"
+      }
+    ]
+  },
+  "runAllTargets": false,
+  "waitForManualPublishConfirmation": true,
+  "targets": [
+    {
+      "name": "19--1",
+      "browserId": "90098109447d406f9dd2ba5a72ccbe61",
+      "contentUrl": "https://business.facebook.com/latest/bulk_upload_composer?asset_id=1219594971238259",
+      "videoDir": "/Users/fording/Downloads/facebook",
+      "description": "https://eng.moboreels.com/d5Gly/94GWE",
+      "videoFiles": [
+        "/Users/fording/Downloads/facebook/568.mp4",
+        "/Users/fording/Downloads/facebook/57.mp4"
+      ]
+    }
+  ],
+  "timeouts": {
+    "navigationMs": 90000,
+    "uploadMs": 1800000
+  }
+}

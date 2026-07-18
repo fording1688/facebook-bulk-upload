@@ -14,6 +14,8 @@ const state = {
   batchQueue: [],
   batchRunning: false,
   batchPaused: false,
+  batchPumpActive: false,
+  batchStartedCount: 0,
   pollTimer: null
 };
 
@@ -21,6 +23,7 @@ const els = {
   bitApiBase: document.querySelector('#bitApiBase'),
   browserId: document.querySelector('#browserId'),
   contentUrl: document.querySelector('#contentUrl'),
+  pagesTxtPath: document.querySelector('#pagesTxtPath'),
   videoDir: document.querySelector('#videoDir'),
   description: document.querySelector('#description'),
   pageName: document.querySelector('#pageName'),
@@ -33,6 +36,9 @@ const els = {
   scheduleDate: document.querySelector('#scheduleDate'),
   scheduleTime: document.querySelector('#scheduleTime'),
   scheduleRandomMinutes: document.querySelector('#scheduleRandomMinutes'),
+  batchDelayMinSec: document.querySelector('#batchDelayMinSec'),
+  batchDelayMaxSec: document.querySelector('#batchDelayMaxSec'),
+  dailyAccountPageLimit: document.querySelector('#dailyAccountPageLimit'),
   appVersion: document.querySelector('#appVersion'),
   statusLine: document.querySelector('#statusLine'),
   selectedBrowser: document.querySelector('#selectedBrowser'),
@@ -56,8 +62,17 @@ const els = {
   saveSettings: document.querySelector('#saveSettings'),
   resetDay: document.querySelector('#resetDay'),
   savePage: document.querySelector('#savePage'),
+  createPageName: document.querySelector('#createPageName'),
+  createPageCategory: document.querySelector('#createPageCategory'),
+  createPageBio: document.querySelector('#createPageBio'),
+  openCreatePage: document.querySelector('#openCreatePage'),
+  detectCreatedPage: document.querySelector('#detectCreatedPage'),
+  discoverAccountPages: document.querySelector('#discoverAccountPages'),
+  copyCreateName: document.querySelector('#copyCreateName'),
+  createPageResult: document.querySelector('#createPageResult'),
   pageImportText: document.querySelector('#pageImportText'),
   importPagesTxt: document.querySelector('#importPagesTxt'),
+  loadPagesTxtFile: document.querySelector('#loadPagesTxtFile'),
   downloadPagesTemplate: document.querySelector('#downloadPagesTemplate'),
   pageImportResult: document.querySelector('#pageImportResult'),
   stopJob: document.querySelector('#stopJob'),
@@ -92,7 +107,14 @@ els.pauseBatch.addEventListener('click', toggleBatchPause);
 els.saveSettings.addEventListener('click', saveSettings);
 els.resetDay.addEventListener('click', resetDay);
 els.savePage.addEventListener('click', savePage);
+els.openCreatePage.addEventListener('click', openCreatePageAssistant);
+els.detectCreatedPage.addEventListener('click', detectCreatedPage);
+els.discoverAccountPages.addEventListener('click', discoverAccountPages);
+els.copyCreateName.addEventListener('click', () => {
+  els.createPageName.value = els.pageName.value.trim();
+});
 els.importPagesTxt.addEventListener('click', importPagesTxt);
+els.loadPagesTxtFile.addEventListener('click', loadPagesTxtFile);
 els.downloadPagesTemplate.addEventListener('click', () => {
   window.location.href = '/api/pages-template.txt';
 });
@@ -129,6 +151,7 @@ async function loadSettings() {
 }
 
 function applySettings(settings) {
+  els.pagesTxtPath.value = settings.pagesTxtPath || '';
   els.videoDir.value = settings.videoDir || '';
   els.description.value = settings.description || '';
   els.maxVideos.value = settings.maxVideos || 5;
@@ -138,6 +161,9 @@ function applySettings(settings) {
   els.scheduleDate.value = settings.scheduleDate || todayValue();
   els.scheduleTime.value = settings.scheduleTime || '09:00';
   els.scheduleRandomMinutes.value = settings.scheduleRandomMinutes || 0;
+  els.batchDelayMinSec.value = settings.batchDelayMinSec ?? 30;
+  els.batchDelayMaxSec.value = settings.batchDelayMaxSec ?? 120;
+  els.dailyAccountPageLimit.value = settings.dailyAccountPageLimit ?? 6;
   renderScheduleConfig();
 }
 
@@ -184,6 +210,7 @@ async function resetDay() {
 
 function readSettingsForm() {
   return {
+    pagesTxtPath: els.pagesTxtPath.value.trim(),
     videoDir: els.videoDir.value.trim(),
     description: els.description.value,
     maxVideos: Number(els.maxVideos.value || 5),
@@ -192,7 +219,10 @@ function readSettingsForm() {
     publishAction: els.publishAction.value,
     scheduleDate: els.scheduleDate.value || todayValue(),
     scheduleTime: els.scheduleTime.value || '09:00',
-    scheduleRandomMinutes: Number(els.scheduleRandomMinutes.value || 0)
+    scheduleRandomMinutes: Number(els.scheduleRandomMinutes.value || 0),
+    batchDelayMinSec: Number(els.batchDelayMinSec.value || 0),
+    batchDelayMaxSec: Number(els.batchDelayMaxSec.value || 0),
+    dailyAccountPageLimit: Number(els.dailyAccountPageLimit.value || 6)
   };
 }
 
@@ -323,6 +353,7 @@ async function startBatchRun() {
   state.batchQueue = pages;
   state.batchRunning = true;
   state.batchPaused = false;
+  state.batchStartedCount = 0;
   updateBatchControls();
   appendLog('batch', `批量运行已开始，队列 ${pages.length} 个主页；最多 3 个账号并发，同账号只跑 1 个主页`);
   await pumpBatchQueue();
@@ -362,6 +393,103 @@ async function savePage() {
   }
 }
 
+async function openCreatePageAssistant() {
+  const selected = getSelectedBrowser();
+  if (!selected) {
+    appendLog('error', '请先选择比特浏览器窗口');
+    return;
+  }
+  const pageName = els.createPageName.value.trim();
+  if (!pageName) {
+    els.createPageResult.textContent = '请先填写新主页名称。';
+    return;
+  }
+  els.openCreatePage.disabled = true;
+  els.createPageResult.textContent = '正在打开 Facebook 创建页，不会点击最终创建按钮...';
+  try {
+    const data = await api('/api/page-create/open', {
+      method: 'POST',
+      body: JSON.stringify({
+        bitApiBase: els.bitApiBase.value.trim(),
+        browserId: selected.id,
+        pageName,
+        category: els.createPageCategory.value.trim(),
+        bio: els.createPageBio.value.trim()
+      })
+    });
+    const filled = data.fillResult?.assignments?.length || 0;
+    els.createPageResult.textContent = `已打开创建页，预填 ${filled} 项。请到 Facebook 窗口人工检查并点击创建。`;
+    appendLog('page_create_opened', `已打开新建主页助手：${pageName}`);
+  } catch (err) {
+    els.createPageResult.textContent = err.message;
+    appendLog('error', err.message);
+  } finally {
+    els.openCreatePage.disabled = false;
+  }
+}
+
+async function detectCreatedPage() {
+  const selected = getSelectedBrowser();
+  if (!selected) {
+    appendLog('error', '请先选择比特浏览器窗口');
+    return;
+  }
+  els.detectCreatedPage.disabled = true;
+  els.createPageResult.textContent = '正在检测当前比特窗口里的新主页 ID...';
+  try {
+    const data = await api('/api/page-create/detect', {
+      method: 'POST',
+      body: JSON.stringify({
+        bitApiBase: els.bitApiBase.value.trim(),
+        browserId: selected.id
+      })
+    });
+    if (data.pageName && !els.pageName.value.trim()) els.pageName.value = data.pageName;
+    if (els.createPageName.value.trim()) els.pageName.value = els.createPageName.value.trim();
+    els.contentUrl.value = data.uploadUrl;
+    els.pageStatus.value = 'active';
+    els.createPageResult.textContent = `检测成功：asset_id=${data.assetId}。已回填主页 URL，请检查后点“保存主页”。`;
+    appendLog('page_detected', `检测到新主页：asset_id=${data.assetId}`);
+  } catch (err) {
+    els.createPageResult.textContent = err.message;
+    appendLog('error', err.message);
+  } finally {
+    els.detectCreatedPage.disabled = false;
+  }
+}
+
+async function discoverAccountPages() {
+  const selected = getSelectedBrowser();
+  if (!selected) {
+    appendLog('error', '请先选择比特浏览器窗口');
+    return;
+  }
+  els.discoverAccountPages.disabled = true;
+  els.createPageResult.textContent = '正在重新扫描该账号公共主页。扫描成功后会替换该账号旧主页列表...';
+  try {
+    const data = await api('/api/pages/discover', {
+      method: 'POST',
+      body: JSON.stringify({
+        bitApiBase: els.bitApiBase.value.trim(),
+        browserId: selected.id
+      })
+    });
+    state.accounts = data.accounts || [];
+    renderSavedTree();
+    renderTaskPages();
+    renderSelectedPageDetail();
+    const names = (data.discovered || []).slice(0, 5).map(item => item.name || item.assetId).join('、');
+    const scanCount = (data.scanResults || []).length;
+    els.createPageResult.textContent = `重新扫描完成：检查 ${scanCount} 个入口，清空旧主页 ${data.cleared || 0} 个，保存新主页 ${data.imported || 0} 个${names ? `：${names}` : ''}`;
+    appendLog('pages_discovered', `重新扫描账号主页完成：清空 ${data.cleared || 0} 个，保存 ${data.imported || 0} 个`);
+  } catch (err) {
+    els.createPageResult.textContent = err.message;
+    appendLog('error', err.message);
+  } finally {
+    els.discoverAccountPages.disabled = false;
+  }
+}
+
 async function importPagesTxt() {
   const text = els.pageImportText.value.trim();
   if (!text) {
@@ -387,6 +515,39 @@ async function importPagesTxt() {
   } catch (err) {
     els.pageImportResult.textContent = err.message;
     appendLog('error', err.message);
+  }
+}
+
+async function loadPagesTxtFile() {
+  const filePath = els.pagesTxtPath.value.trim();
+  if (!filePath) {
+    els.pageImportResult.textContent = '请先填写 TXT 文件路径。';
+    return;
+  }
+  els.loadPagesTxtFile.disabled = true;
+  els.pageImportResult.textContent = '正在从 TXT 文件加载主页...';
+  try {
+    const data = await api('/api/pages/import-file', {
+      method: 'POST',
+      body: JSON.stringify({ path: filePath })
+    });
+    if (data.settings) applySettings(data.settings);
+    state.accounts = data.accounts || [];
+    renderSavedTree();
+    renderTaskPages();
+    renderSelectedPageDetail();
+    const failures = data.failures || [];
+    els.pageImportResult.textContent = `文件加载完成：清空旧主页 ${data.cleared || 0} 个，成功 ${data.imported || 0} 行，失败 ${data.failed || 0} 行${failures.length ? `；第 ${failures.slice(0, 3).map(item => item.line).join('、')} 行需检查` : ''}`;
+    if (failures.length) {
+      appendLog('pages_file_failed', failures.map(item => `第 ${item.line} 行：${item.error} | ${item.text}`).join('\n'));
+    } else {
+      appendLog('pages_file_loaded', `已从文件加载 ${data.imported || 0} 个公共主页：${data.filePath}`);
+    }
+  } catch (err) {
+    els.pageImportResult.textContent = err.message;
+    appendLog('error', err.message);
+  } finally {
+    els.loadPagesTxtFile.disabled = false;
   }
 }
 
@@ -445,24 +606,42 @@ function startPolling() {
 async function pumpBatchQueue() {
   if (!state.batchRunning) return;
   if (state.batchPaused) return;
-  const max = Math.max(1, Math.min(Number(els.batchConcurrency.value || 3), 3));
-  while (state.batchQueue.length && getRunningJobCount() < max) {
-    const pageIndex = state.batchQueue.findIndex(pageId => !isPageBusy(pageId) && !isBrowserBusyForPage(pageId));
-    if (pageIndex === -1) break;
-    const [pageId] = state.batchQueue.splice(pageIndex, 1);
-    if (isPageBusy(pageId)) continue;
-    const previousSelected = state.selectedPageId;
-    state.selectedPageId = Number(pageId);
-    const job = await startSavedPage(pageId, false);
-    state.selectedPageId = previousSelected || Number(pageId);
-    renderSelectedPageDetail();
-    if (!job) continue;
-  }
-  if (!state.batchQueue.length && getRunningJobCount() === 0) {
-    state.batchRunning = false;
-    state.batchPaused = false;
-    updateBatchControls();
-    appendLog('batch', '批量运行队列已结束');
+  if (state.batchPumpActive) return;
+  state.batchPumpActive = true;
+  try {
+    const max = Math.max(1, Math.min(Number(els.batchConcurrency.value || 3), 3));
+    while (state.batchQueue.length && getRunningJobCount() < max && state.batchRunning && !state.batchPaused) {
+      dropDailyLimitedQueueItems();
+      const pageIndex = state.batchQueue.findIndex(pageId => !isPageBusy(pageId) && !isBrowserBusyForPage(pageId) && !isDailyAccountLimitReachedForPage(pageId));
+      if (pageIndex === -1) break;
+      const [pageId] = state.batchQueue.splice(pageIndex, 1);
+      if (isPageBusy(pageId)) continue;
+
+      const delayMs = state.batchStartedCount > 0 ? randomBatchDelayMs() : 0;
+      if (delayMs > 0) {
+        appendLog('batch_delay', `等待 ${Math.round(delayMs / 1000)} 秒后启动下一个主页`);
+        await sleep(delayMs);
+        if (!state.batchRunning || state.batchPaused) {
+          state.batchQueue.unshift(pageId);
+          break;
+        }
+      }
+
+      const previousSelected = state.selectedPageId;
+      state.selectedPageId = Number(pageId);
+      const job = await startSavedPage(pageId, false);
+      state.selectedPageId = previousSelected || Number(pageId);
+      renderSelectedPageDetail();
+      if (job) state.batchStartedCount++;
+    }
+    if (!state.batchQueue.length && getRunningJobCount() === 0) {
+      state.batchRunning = false;
+      state.batchPaused = false;
+      updateBatchControls();
+      appendLog('batch', '批量运行队列已结束');
+    }
+  } finally {
+    state.batchPumpActive = false;
   }
 }
 
@@ -1043,6 +1222,50 @@ function isBrowserBusyForPage(pageId) {
     const runningPage = getSavedPageById(runningPageId);
     return runningPage?.browser_id === page.browser_id;
   });
+}
+
+function randomBatchDelayMs() {
+  const min = Math.max(0, Number(els.batchDelayMinSec.value || 0));
+  const max = Math.max(min, Number(els.batchDelayMaxSec.value || min));
+  if (!max) return 0;
+  const seconds = min + Math.random() * (max - min);
+  return Math.round(seconds * 1000);
+}
+
+function isDailyAccountLimitReachedForPage(pageId) {
+  const limit = Math.max(1, Number(els.dailyAccountPageLimit.value || 6));
+  if (!limit) return false;
+  const page = getSavedPageById(pageId);
+  if (!page) return false;
+  return getTodayStartedCountForAccount(page.browser_account_id) >= limit;
+}
+
+function getTodayStartedCountForAccount(accountId) {
+  const today = new Date().toDateString();
+  return Object.values(state.pageJobs).filter(job => {
+    const page = getSavedPageById(job.pageId);
+    if (!page || Number(page.browser_account_id) !== Number(accountId)) return false;
+    if (!job.startedAt) return false;
+    return new Date(job.startedAt).toDateString() === today;
+  }).length;
+}
+
+function dropDailyLimitedQueueItems() {
+  if (!Math.max(1, Number(els.dailyAccountPageLimit.value || 6))) return;
+  const kept = [];
+  for (const pageId of state.batchQueue) {
+    if (isDailyAccountLimitReachedForPage(pageId)) {
+      const page = getSavedPageById(pageId);
+      appendLog('batch_skip', `已达到账号每日主页上限，跳过：${page?.page_name || pageId}`);
+    } else {
+      kept.push(pageId);
+    }
+  }
+  state.batchQueue = kept;
+}
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
 }
 
 function taskStatusLabel(job) {

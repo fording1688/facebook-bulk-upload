@@ -1,0 +1,13 @@
+{"at":"2026-07-16T11:22:12.306Z","event":"run_started","data":{"configPath":"/Users/fording/work/xcode_work/facebook-bulk-upload/runs/job-1784200932095-f70e8b.json","dryRun":false}}
+{"at":"2026-07-16T11:22:12.309Z","event":"target_started","data":{"name":"20--Notifications","browserId":"db529d6e7b9144c2b7dc1855332e0805","contentUrl":"https://business.facebook.com/latest/bulk_upload_composer?asset_id=61592079296009","videoDir":"/Users/fording/Downloads/facebook"}}
+{"at":"2026-07-16T11:22:12.309Z","event":"videos_selected","data":{"count":1,"files":["99.mp4"]}}
+{"at":"2026-07-16T11:22:12.320Z","event":"browser_opened","data":{"seq":20,"name":"","http":"127.0.0.1:63820","pid":62002}}
+{"at":"2026-07-16T11:22:12.600Z","event":"navigate","data":{"url":"https://business.facebook.com/latest/bulk_upload_composer?asset_id=61592079296009","attempt":1}}
+{"at":"2026-07-16T11:22:15.407Z","event":"bulk_upload_composer_direct_navigate","data":{"url":"https://business.facebook.com/latest/bulk_upload_composer?asset_id=61592079296009","attempt":1}}
+{"at":"2026-07-16T11:22:16.418Z","event":"bulk_upload_composer_ready","data":{"url":"https://business.facebook.com/latest/bulk_upload_composer?asset_id=61592079296009","fileInputCount":0}}
+{"at":"2026-07-16T11:22:16.421Z","event":"upload_files_checked","data":{"count":1,"files":[{"name":"99.mp4","sizeMb":5}],"totalMb":5,"missing":[]}}
+{"at":"2026-07-16T11:23:01.481Z","event":"filechooser_trigger_candidates","data":{"count":0}}
+{"at":"2026-07-16T11:23:04.587Z","event":"screenshot_saved","data":{"file":"/Users/fording/work/xcode_work/facebook-bulk-upload/screenshots/upload-input-failed-upload-input-failed-1784200984500.png"}}
+{"at":"2026-07-16T11:23:04.629Z","event":"screenshot_saved","data":{"file":"/Users/fording/work/xcode_work/facebook-bulk-upload/screenshots/20--Notifications-failure-1784200984587.png"}}
+{"at":"2026-07-16T11:23:04.630Z","event":"cdp_session_finished","data":{"note":"Leaving BitBrowser window open"}}
+{"at":"2026-07-16T11:23:04.631Z","event":"target_failed","data":{"name":"20--Notifications","browserId":"db529d6e7b9144c2b7dc1855332e0805","contentUrl":"https://business.facebook.com/latest/bulk_upload_composer?asset_id=61592079296009","videoDir":"/Users/fording/Downloads/facebook","error":"已经找到 Facebook 上传控件，但无法设置视频文件。请检查 Windows 视频目录里的文件是否存在、是否被占用，或重新点击“新的一天重置”后再跑。"}}

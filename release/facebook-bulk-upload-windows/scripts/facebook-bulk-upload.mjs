@@ -96,6 +96,7 @@ async function runOneTarget(config, target, run) {
     await fillReelsDescriptions(page, target.description || config.description || '', videos, run);
     await waitForCopyrightChecksReady(page, videos, timeouts.uploadMs, run, target);
     const scheduleResult = await applyPublishingSchedule(page, config.publishing, videos, run, target);
+    await waitForCopyrightChecksReady(page, videos, timeouts.uploadMs, run, target);
 
     const autoPublishResult = await maybeAutoPublish(page, config.publishing, scheduleResult, run);
     if (!autoPublishResult.clicked) await verifyPublishNotClicked(page, run);
@@ -186,17 +187,33 @@ async function trimBusinessUploadTabs(context, keepPage, run, target) {
 }
 
 async function ensureFacebookKeepalivePage(context, target, run) {
-  const pages = context.pages().filter(item => !item.isClosed?.());
-  const hasFacebookPage = pages.some(item => /(^https?:\/\/)?(www\.)?(business\.)?facebook\.com|meta\.com/i.test(item.url()));
-  if (hasFacebookPage) return;
-  const assetId = extractAssetId(target.contentUrl);
-  const keepaliveUrl = assetId
-    ? `https://business.facebook.com/latest/home?asset_id=${encodeURIComponent(assetId)}`
-    : 'https://business.facebook.com/latest/home';
-  const page = await context.newPage().catch(() => null);
-  if (!page) return;
-  await page.goto(keepaliveUrl, { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => null);
-  await run.log('facebook_keepalive_page_opened', { ...publicTarget(target), keepaliveUrl }).catch(() => {});
+  try {
+    const pages = context.pages().filter(item => !item.isClosed?.());
+    const hasFacebookPage = pages.some(item => /(^https?:\/\/)?(www\.)?(business\.)?facebook\.com|meta\.com/i.test(item.url()));
+    if (hasFacebookPage) return;
+    const assetId = extractAssetIdFromUrl(target.contentUrl);
+    const keepaliveUrl = assetId
+      ? `https://business.facebook.com/latest/home?asset_id=${encodeURIComponent(assetId)}`
+      : 'https://business.facebook.com/latest/home';
+    const page = await context.newPage().catch(() => null);
+    if (!page) return;
+    await page.goto(keepaliveUrl, { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => null);
+    await run.log('facebook_keepalive_page_opened', { ...publicTarget(target), keepaliveUrl }).catch(() => {});
+  } catch (err) {
+    await run.log('facebook_keepalive_page_failed', { ...publicTarget(target), error: err.message }).catch(() => {});
+  }
+}
+
+function extractAssetIdFromUrl(value) {
+  if (!value) return '';
+  const raw = String(value).trim();
+  if (/^\d+$/.test(raw)) return raw;
+  try {
+    const url = new URL(raw);
+    return url.searchParams.get('asset_id') || url.searchParams.get('page_id') || '';
+  } catch {
+    return '';
+  }
 }
 
 async function listBrowsers(bitApiBase) {
@@ -835,6 +852,14 @@ async function getCopyrightCheckState(page, videos) {
       const b = Number(bText);
       return Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b) && g >= 90 && g > r + 25 && g > b + 15 ? 1 : 0;
     };
+    const orangeScore = color => {
+      const match = String(color || '').match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
+      if (!match) return 0;
+      const r = Number(match[1]);
+      const g = Number(match[2]);
+      const b = Number(match[3]);
+      return Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b) && r > 150 && g > 70 && g < 190 && b < 90 ? 1 : 0;
+    };
     const isGreenIndicator = el => {
       const rect = el.getBoundingClientRect();
       if (rect.width < 6 || rect.height < 6 || rect.width > 260 || rect.height > 80) return false;
@@ -845,8 +870,35 @@ async function getCopyrightCheckState(page, videos) {
         || greenScore(style.fill)
         || greenScore(style.stroke);
     };
+    const isOrangeIndicator = el => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 6 || rect.height < 6 || rect.width > 260 || rect.height > 80) return false;
+      const style = window.getComputedStyle(el);
+      return orangeScore(style.color)
+        || orangeScore(style.backgroundColor)
+        || orangeScore(style.borderColor)
+        || orangeScore(style.fill)
+        || orangeScore(style.stroke);
+    };
+    const isThinProgress = el => {
+      const rect = el.getBoundingClientRect();
+      const style = window.getComputedStyle(el);
+      return rect.width >= 40
+        && rect.width <= 360
+        && rect.height >= 2
+        && rect.height <= 14
+        && style.visibility !== 'hidden'
+        && style.display !== 'none';
+    };
 
     const visibleElements = [...document.querySelectorAll('body *')].filter(isVisible);
+    const descriptionFields = visibleElements
+      .filter(el => ['textarea', 'input'].includes(el.tagName.toLowerCase())
+        || el.isContentEditable
+        || el.getAttribute('role') === 'textbox'
+        || el.getAttribute('aria-multiline') === 'true')
+      .map(el => ({ rect: el.getBoundingClientRect() }))
+      .filter(item => item.rect.width >= 160 && item.rect.height >= 36);
     const indicators = visibleElements
       .filter(isGreenIndicator)
       .map(el => {
@@ -858,6 +910,18 @@ async function getCopyrightCheckState(page, videos) {
           bottom: rect.bottom,
           centerY: rect.top + rect.height / 2
         };
+      });
+    const orangeIndicators = visibleElements
+      .filter(isOrangeIndicator)
+      .map(el => {
+        const rect = el.getBoundingClientRect();
+        return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
+      });
+    const progressBars = visibleElements
+      .filter(isThinProgress)
+      .map(el => {
+        const rect = el.getBoundingClientRect();
+        return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
       });
 
     const rows = names.map(name => {
@@ -872,16 +936,26 @@ async function getCopyrightCheckState(page, videos) {
 
       const rowTop = label.rect.top - 52;
       const rowBottom = label.rect.bottom + 92;
-      const rowLeft = Math.max(0, label.rect.left - 30);
-      const greenIndicatorCount = indicators.filter(item => item.bottom >= rowTop
+      const descriptionLeft = descriptionFields
+        .filter(item => item.rect.bottom >= rowTop && item.rect.top <= rowBottom && item.rect.left > label.rect.right)
+        .sort((a, b) => a.rect.left - b.rect.left)[0]?.rect.left || window.innerWidth;
+      const copyrightLeft = Math.max(label.rect.right + 20, label.rect.left + 120);
+      const copyrightRight = Math.max(copyrightLeft + 40, descriptionLeft - 10);
+      const inCopyrightZone = item => item.bottom >= rowTop
         && item.top <= rowBottom
-        && item.right >= rowLeft).length;
+        && item.right >= copyrightLeft
+        && item.left <= copyrightRight;
+      const greenIndicatorCount = indicators.filter(inCopyrightZone).length;
+      const orangeIndicatorCount = orangeIndicators.filter(inCopyrightZone).length;
+      const progressBarCount = progressBars.filter(inCopyrightZone).length;
 
       return {
         file: name,
         found: true,
         greenIndicatorCount,
-        ready: greenIndicatorCount >= 2
+        orangeIndicatorCount,
+        progressBarCount,
+        ready: greenIndicatorCount >= 1 && orangeIndicatorCount === 0 && progressBarCount === 0
       };
     });
 
